@@ -1529,3 +1529,464 @@ fn large_challenge_220_participants() {
     assert_eq!(ch.total_claimed + ch.charity_amount, ch.pot);
     assert_eq!(t.balance(&t.contract_id), 0);
 }
+
+// ---------------------------------------------------------------------------
+// Dispute reopen: participants flag confirmed proof, referee re-reviews
+// ---------------------------------------------------------------------------
+
+/// Exact counter check for dispute paths: participant confirmed and
+/// pending counts and finisher flag, plus challenge pending and
+/// finisher counters.
+#[allow(clippy::too_many_arguments)]
+fn assert_counters(
+    t: &TestEnv,
+    id: u64,
+    who: &Address,
+    confirmed: u32,
+    pending: u32,
+    finisher: bool,
+    challenge_pending: u32,
+    finisher_count: u32,
+) {
+    let part = t.client().get_participant(&id, who).unwrap();
+    assert_eq!(part.confirmed_checkins, confirmed, "confirmed_checkins");
+    assert_eq!(part.pending_checkins, pending, "participant pending");
+    assert_eq!(part.finisher, finisher, "finisher flag");
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.pending_checkins, challenge_pending, "challenge pending");
+    assert_eq!(ch.finisher_count, finisher_count, "finisher_count");
+}
+
+// 31. Two participants: threshold is 1, so the only other participant
+// reopens a confirmed check-in with a single flag. Own proof,
+// non-participant and referee flags are rejected, as are flags on
+// pending or rejected check-ins. Further flags while Disputed are
+// rejected, and a referee uphold is final for that proof.
+#[test]
+fn dispute_flag_rules_two_participants() {
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Split);
+    let p = t.funded(100);
+    let q = t.funded(100);
+    t.join(id, &p);
+    t.join(id, &q);
+    assert_eq!(t.client().get_dispute_threshold(&id), 1);
+
+    t.set_time(START + 10);
+    t.client().submit_checkin(&id, &p, &t.proof(1));
+    t.client().confirm_checkin(&id, &p, &0);
+    t.client().submit_checkin(&id, &q, &t.proof(2));
+
+    // Pending proof cannot be flagged; neither can rejected proof.
+    assert_rejected(t.client().try_dispute_checkin(&id, &q, &0, &p));
+    t.client().reject_checkin(&id, &q, &0);
+    assert_rejected(t.client().try_dispute_checkin(&id, &q, &0, &p));
+
+    // Own proof, outsider, referee, bad period, missing check-in.
+    let outsider = t.funded(100);
+    assert_rejected(t.client().try_dispute_checkin(&id, &p, &0, &p));
+    assert_rejected(t.client().try_dispute_checkin(&id, &p, &0, &outsider));
+    assert_rejected(t.client().try_dispute_checkin(&id, &p, &0, &t.referee));
+    assert_rejected(t.client().try_dispute_checkin(&id, &p, &NUM_PERIODS, &q));
+    assert_rejected(t.client().try_dispute_checkin(&id, &p, &1, &q));
+    let c = t.client().get_checkin(&id, &p, &0).unwrap();
+    assert_eq!(c.status, CheckinStatus::Confirmed);
+    assert_eq!(c.dispute_flags, 0);
+    assert_counters(&t, id, &p, 1, 0, false, 0, 0);
+
+    // The single flag reaches the threshold and reopens the check-in:
+    // confirmed becomes pending.
+    assert_eq!(t.client().dispute_checkin(&id, &p, &0, &q), 1);
+    let c = t.client().get_checkin(&id, &p, &0).unwrap();
+    assert_eq!(c.status, CheckinStatus::Disputed);
+    assert_eq!(c.dispute_flags, 1);
+    assert_counters(&t, id, &p, 0, 1, false, 1, 0);
+
+    // Further flags while Disputed are rejected and change nothing.
+    assert_rejected(t.client().try_dispute_checkin(&id, &p, &0, &q));
+    assert_eq!(t.client().get_checkin(&id, &p, &0).unwrap().dispute_flags, 1);
+    assert_counters(&t, id, &p, 0, 1, false, 1, 0);
+
+    // Referee upholds: confirmed count restored, flag count kept.
+    t.client().confirm_checkin(&id, &p, &0);
+    let c = t.client().get_checkin(&id, &p, &0).unwrap();
+    assert_eq!(c.status, CheckinStatus::Confirmed);
+    assert_eq!(c.dispute_flags, 1);
+    assert_counters(&t, id, &p, 1, 0, false, 0, 0);
+
+    // An upheld proof cannot be flagged again.
+    assert_rejected(t.client().try_dispute_checkin(&id, &p, &0, &q));
+    assert_counters(&t, id, &p, 1, 0, false, 0, 0);
+}
+
+// 32. Four participants: threshold is 2. One flag is recorded with no
+// counter change and the same wallet cannot flag twice; the second
+// distinct flag reopens, drops the finisher, and a referee uphold
+// restores the finisher exactly.
+#[test]
+fn dispute_threshold_below_then_reopen_uphold_restores_finisher() {
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Split);
+    let players: std::vec::Vec<Address> = (0..4).map(|_| t.funded(100)).collect();
+    for p in &players {
+        t.join(id, p);
+    }
+    assert_eq!(t.client().get_dispute_threshold(&id), 2);
+    let p = &players[0];
+    t.confirm_checkins(id, std::slice::from_ref(p), REQUIRED);
+    assert_counters(&t, id, p, 2, 0, true, 0, 1);
+
+    // First flag: below threshold, still Confirmed, counters exact.
+    assert_eq!(t.client().dispute_checkin(&id, p, &1, &players[1]), 1);
+    let c = t.client().get_checkin(&id, p, &1).unwrap();
+    assert_eq!(c.status, CheckinStatus::Confirmed);
+    assert_eq!(c.dispute_flags, 1);
+    assert_counters(&t, id, p, 2, 0, true, 0, 1);
+
+    // One flag per wallet per proof.
+    assert_rejected(t.client().try_dispute_checkin(&id, p, &1, &players[1]));
+    assert_eq!(t.client().get_checkin(&id, p, &1).unwrap().dispute_flags, 1);
+    assert_counters(&t, id, p, 2, 0, true, 0, 1);
+
+    // Second distinct flag reaches the threshold and reopens. The
+    // confirmed count drops below required, so the finisher flag and
+    // finisher_count drop with it.
+    assert_eq!(t.client().dispute_checkin(&id, p, &1, &players[2]), 2);
+    let c = t.client().get_checkin(&id, p, &1).unwrap();
+    assert_eq!(c.status, CheckinStatus::Disputed);
+    assert_eq!(c.dispute_flags, 2);
+    assert_counters(&t, id, p, 1, 1, false, 1, 0);
+
+    // A fourth participant cannot add flags while Disputed.
+    assert_rejected(t.client().try_dispute_checkin(&id, p, &1, &players[3]));
+    assert_eq!(t.client().get_checkin(&id, p, &1).unwrap().dispute_flags, 2);
+    assert_counters(&t, id, p, 1, 1, false, 1, 0);
+
+    // Referee upholds: finisher restored exactly, flags kept, and no
+    // participant can flag the upheld proof again.
+    t.client().confirm_checkin(&id, p, &1);
+    let c = t.client().get_checkin(&id, p, &1).unwrap();
+    assert_eq!(c.status, CheckinStatus::Confirmed);
+    assert_eq!(c.dispute_flags, 2);
+    assert_counters(&t, id, p, 2, 0, true, 0, 1);
+    assert_rejected(t.client().try_dispute_checkin(&id, p, &1, &players[3]));
+    assert_rejected(t.client().try_dispute_checkin(&id, p, &1, &players[1]));
+
+    // Sole finisher claims the whole pot; settled challenges reject
+    // further flags.
+    t.set_time(END);
+    t.client().settle(&id);
+    assert_eq!(t.claim(id, p), 4 * STAKE);
+    assert_eq!(t.balance(p), 80 + 4 * STAKE);
+    assert_eq!(t.balance(&t.contract_id), 0);
+    assert_eq!(t.balance(&t.charity), 0);
+    assert_rejected(t.client().try_dispute_checkin(&id, p, &0, &players[1]));
+}
+
+// 33. A disputed check-in counts as pending for settlement: settle is
+// blocked for the review grace period, mark_failed cannot use the
+// disputed count against the participant, an unreviewed dispute
+// counts as unconfirmed after the grace period, and a referee uphold
+// during the grace period unblocks settlement at once. Flagging after
+// end_time but before settlement is allowed.
+#[test]
+fn dispute_reopen_blocks_settle_for_grace() {
+    // Referee never re-reviews: disputed proof counts as unconfirmed
+    // only after the grace period, and the pot goes to charity.
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Split);
+    let p = t.funded(100);
+    let q = t.funded(100);
+    t.join(id, &p);
+    t.join(id, &q);
+    t.confirm_checkins(id, std::slice::from_ref(&p), REQUIRED);
+    assert_counters(&t, id, &p, 2, 0, true, 0, 1);
+    assert_eq!(t.client().dispute_checkin(&id, &p, &1, &q), 1);
+    assert_counters(&t, id, &p, 1, 1, false, 1, 0);
+
+    t.set_time(END);
+    // Confirmed 1 plus disputed pending 1 could still reach required
+    // 2 on uphold, so p cannot be marked failed, and settlement waits.
+    assert_rejected(t.client().try_mark_failed(&id, &p));
+    assert_rejected(t.client().try_settle(&id));
+    t.set_time(END + REVIEW_GRACE_SECS - 1);
+    assert_rejected(t.client().try_settle(&id));
+    t.set_time(END + REVIEW_GRACE_SECS);
+    t.client().settle(&id);
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.finisher_count, 0);
+    assert_eq!(ch.claim_amount, 0);
+    assert_eq!(ch.charity_amount, 2 * STAKE);
+    assert_rejected(t.client().try_claim(&id, &p));
+    assert_rejected(t.client().try_claim(&id, &q));
+    assert_eq!(t.balance(&p), 80);
+    assert_eq!(t.balance(&q), 80);
+    assert_eq!(t.balance(&t.charity), 2 * STAKE);
+    assert_eq!(t.balance(&t.contract_id), 0);
+
+    // Flagged after end_time, upheld during the grace period:
+    // settlement then succeeds without waiting out the grace period.
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Split);
+    let p = t.funded(100);
+    let q = t.funded(100);
+    t.join(id, &p);
+    t.join(id, &q);
+    t.confirm_checkins(id, std::slice::from_ref(&p), REQUIRED);
+    t.set_time(END);
+    assert_eq!(t.client().dispute_checkin(&id, &p, &1, &q), 1);
+    assert_counters(&t, id, &p, 1, 1, false, 1, 0);
+    assert_rejected(t.client().try_settle(&id));
+    t.client().confirm_checkin(&id, &p, &1);
+    assert_counters(&t, id, &p, 2, 0, true, 0, 1);
+    t.set_time(END + 10);
+    t.client().settle(&id);
+    assert_eq!(t.claim(id, &p), 2 * STAKE);
+    assert_eq!(t.balance(&p), 80 + 2 * STAKE);
+    assert_eq!(t.balance(&q), 80);
+    assert_eq!(t.balance(&t.charity), 0);
+    assert_eq!(t.balance(&t.contract_id), 0);
+}
+
+// 34. Referee overturns a dispute: rejection is final for that proof,
+// the confirmed count is not decremented twice, the participant
+// resubmits in the same period with zero flags, and the same wallet
+// that flagged the rejected proof may flag the new proof. Resubmitting
+// the identical hash cannot be re-flagged by the same wallet.
+#[test]
+fn dispute_overturn_reject_resubmit_and_reflag_new_proof() {
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Split);
+    let p = t.funded(100);
+    let q = t.funded(100);
+    t.join(id, &p);
+    t.join(id, &q);
+
+    t.set_time(START + 10);
+    t.client().submit_checkin(&id, &p, &t.proof(1));
+    t.client().confirm_checkin(&id, &p, &0);
+    assert_counters(&t, id, &p, 1, 0, false, 0, 0);
+    assert_eq!(t.client().dispute_checkin(&id, &p, &0, &q), 1);
+    assert_counters(&t, id, &p, 0, 1, false, 1, 0);
+
+    // No resubmission while the dispute is awaiting re-review.
+    assert_rejected(t.client().try_submit_checkin(&id, &p, &t.proof(9)));
+
+    // Overturn: rejected, pending cleared, confirmed stays at 0. It
+    // was already decremented when the dispute reopened the check-in.
+    t.client().reject_checkin(&id, &p, &0);
+    let c = t.client().get_checkin(&id, &p, &0).unwrap();
+    assert_eq!(c.status, CheckinStatus::Rejected);
+    assert_eq!(c.dispute_flags, 1);
+    assert_counters(&t, id, &p, 0, 0, false, 0, 0);
+
+    // Resubmit a new proof in the same period: pending, zero flags.
+    assert_eq!(t.client().submit_checkin(&id, &p, &t.proof(2)), 0);
+    let c = t.client().get_checkin(&id, &p, &0).unwrap();
+    assert_eq!(c.status, CheckinStatus::Pending);
+    assert_eq!(c.proof_hash, t.proof(2));
+    assert_eq!(c.dispute_flags, 0);
+    assert_counters(&t, id, &p, 0, 1, false, 1, 0);
+    t.client().confirm_checkin(&id, &p, &0);
+    assert_counters(&t, id, &p, 1, 0, false, 0, 0);
+
+    // The same wallet may flag the new proof, reopening it again.
+    assert_eq!(t.client().dispute_checkin(&id, &p, &0, &q), 1);
+    assert_eq!(
+        t.client().get_checkin(&id, &p, &0).unwrap().status,
+        CheckinStatus::Disputed
+    );
+    assert_counters(&t, id, &p, 0, 1, false, 1, 0);
+    t.client().confirm_checkin(&id, &p, &0);
+    assert_counters(&t, id, &p, 1, 0, false, 0, 0);
+
+    // Finish normally in period 1 and claim the pot.
+    t.set_time(START + PERIOD + 10);
+    t.client().submit_checkin(&id, &p, &t.proof(3));
+    t.client().confirm_checkin(&id, &p, &1);
+    assert_counters(&t, id, &p, 2, 0, true, 0, 1);
+    t.set_time(END);
+    t.client().settle(&id);
+    assert_eq!(t.claim(id, &p), 2 * STAKE);
+    assert_eq!(t.balance(&p), 80 + 2 * STAKE);
+    assert_eq!(t.balance(&t.contract_id), 0);
+
+    // Identical hash resubmitted after an overturn: the wallet that
+    // already flagged that exact proof cannot flag it again.
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Split);
+    let p = t.funded(100);
+    let q = t.funded(100);
+    t.join(id, &p);
+    t.join(id, &q);
+    t.set_time(START + 10);
+    t.client().submit_checkin(&id, &p, &t.proof(1));
+    t.client().confirm_checkin(&id, &p, &0);
+    assert_eq!(t.client().dispute_checkin(&id, &p, &0, &q), 1);
+    t.client().reject_checkin(&id, &p, &0);
+    assert_eq!(t.client().submit_checkin(&id, &p, &t.proof(1)), 0);
+    t.client().confirm_checkin(&id, &p, &0);
+    assert_rejected(t.client().try_dispute_checkin(&id, &p, &0, &q));
+    let c = t.client().get_checkin(&id, &p, &0).unwrap();
+    assert_eq!(c.status, CheckinStatus::Confirmed);
+    assert_eq!(c.dispute_flags, 0);
+    assert_counters(&t, id, &p, 1, 0, false, 0, 0);
+}
+
+// 35. Threshold formula: 1 up to 2 participants, then a tenth rounded
+// up, at least 2, at most 10, capped at participant_count - 1.
+#[test]
+fn dispute_threshold_formula() {
+    for (participants, expected) in [
+        (1u32, 1u32),
+        (2, 1),
+        (3, 2),
+        (4, 2),
+        (10, 2),
+        (20, 2),
+        (21, 3),
+        (30, 3),
+        (31, 4),
+        (90, 9),
+        (91, 10),
+        (100, 10),
+        (101, 10),
+        (1_000, 10),
+        (u32::MAX, 10),
+    ] {
+        assert_eq!(
+            dispute_threshold(participants),
+            expected,
+            "participants {participants}"
+        );
+    }
+}
+
+// 36. Counter exactness across two simultaneous disputes of one
+// participant who confirmed more than required: the finisher flag
+// only drops when the confirmed count falls below required, an uphold
+// restores it, and an overturn does not decrement confirmed twice.
+#[test]
+fn dispute_counters_exact_multiple_disputes() {
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Split);
+    let players: std::vec::Vec<Address> = (0..4).map(|_| t.funded(100)).collect();
+    for p in &players {
+        t.join(id, p);
+    }
+    let p = &players[0];
+    // Confirms all 3 periods; required is 2.
+    t.confirm_checkins(id, std::slice::from_ref(p), NUM_PERIODS);
+    assert_counters(&t, id, p, 3, 0, true, 0, 1);
+
+    // Dispute period 2: confirmed 3 to 2, still at required, so the
+    // finisher flag and count stay.
+    assert_eq!(t.client().dispute_checkin(&id, p, &2, &players[1]), 1);
+    assert_counters(&t, id, p, 3, 0, true, 0, 1);
+    assert_eq!(t.client().dispute_checkin(&id, p, &2, &players[2]), 2);
+    assert_eq!(
+        t.client().get_checkin(&id, p, &2).unwrap().status,
+        CheckinStatus::Disputed
+    );
+    assert_counters(&t, id, p, 2, 1, true, 1, 1);
+
+    // The same wallets may flag a different period. Disputing period
+    // 1 drops confirmed below required: finisher flag and count drop.
+    assert_eq!(t.client().dispute_checkin(&id, p, &1, &players[1]), 1);
+    assert_counters(&t, id, p, 2, 1, true, 1, 1);
+    assert_eq!(t.client().dispute_checkin(&id, p, &1, &players[2]), 2);
+    assert_counters(&t, id, p, 1, 2, false, 2, 0);
+
+    // Uphold period 1: confirmed back to required, finisher restored.
+    t.client().confirm_checkin(&id, p, &1);
+    let c = t.client().get_checkin(&id, p, &1).unwrap();
+    assert_eq!(c.status, CheckinStatus::Confirmed);
+    assert_eq!(c.dispute_flags, 2);
+    assert_counters(&t, id, p, 2, 1, true, 1, 1);
+
+    // Overturn period 2: pending clears, confirmed stays at 2.
+    t.client().reject_checkin(&id, p, &2);
+    let c = t.client().get_checkin(&id, p, &2).unwrap();
+    assert_eq!(c.status, CheckinStatus::Rejected);
+    assert_eq!(c.dispute_flags, 2);
+    assert_counters(&t, id, p, 2, 0, true, 0, 1);
+
+    t.set_time(END);
+    t.client().settle(&id);
+    assert_eq!(t.claim(id, p), 4 * STAKE);
+    assert_eq!(t.balance(&t.contract_id), 0);
+    assert_eq!(t.balance(&t.charity), 0);
+}
+
+// 37. dispute_checkin requires the disputer's own authorization:
+// nobody can flag in another participant's name.
+#[test]
+fn dispute_requires_disputer_auth() {
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Split);
+    let p = t.funded(100);
+    let q = t.funded(100);
+    let attacker = Address::generate(&t.env);
+    t.join(id, &p);
+    t.join(id, &q);
+    t.set_time(START + 10);
+    t.client().submit_checkin(&id, &p, &t.proof(1));
+    t.client().confirm_checkin(&id, &p, &0);
+
+    t.env.mock_auths(&[MockAuth {
+        address: &attacker,
+        invoke: &MockAuthInvoke {
+            contract: &t.contract_id,
+            fn_name: "dispute_checkin",
+            args: (id, p.clone(), 0u32, q.clone()).into_val(&t.env),
+            sub_invokes: &[],
+        },
+    }]);
+    assert_rejected(t.client().try_dispute_checkin(&id, &p, &0, &q));
+    let c = t.client().get_checkin(&id, &p, &0).unwrap();
+    assert_eq!(c.status, CheckinStatus::Confirmed);
+    assert_eq!(c.dispute_flags, 0);
+
+    // The disputer authorizing the same call succeeds.
+    t.env.mock_auths(&[MockAuth {
+        address: &q,
+        invoke: &MockAuthInvoke {
+            contract: &t.contract_id,
+            fn_name: "dispute_checkin",
+            args: (id, p.clone(), 0u32, q.clone()).into_val(&t.env),
+            sub_invokes: &[],
+        },
+    }]);
+    assert_eq!(t.client().dispute_checkin(&id, &p, &0, &q), 1);
+    t.env.mock_all_auths();
+    assert_eq!(
+        t.client().get_checkin(&id, &p, &0).unwrap().status,
+        CheckinStatus::Disputed
+    );
+    assert_counters(&t, id, &p, 0, 1, false, 1, 0);
+}
+
+// 38. Flags below the threshold do not block settlement: the check-in
+// stays confirmed, the finisher stands, and settle at end_time pays
+// out as if the flag was never recorded, apart from the flag count.
+#[test]
+fn dispute_below_threshold_does_not_block_settle() {
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Split);
+    let players: std::vec::Vec<Address> = (0..3).map(|_| t.funded(100)).collect();
+    for p in &players {
+        t.join(id, p);
+    }
+    assert_eq!(t.client().get_dispute_threshold(&id), 2);
+    let p = &players[0];
+    t.confirm_checkins(id, std::slice::from_ref(p), REQUIRED);
+    assert_eq!(t.client().dispute_checkin(&id, p, &1, &players[1]), 1);
+    assert_counters(&t, id, p, 2, 0, true, 0, 1);
+
+    t.set_time(END);
+    t.client().settle(&id);
+    assert_eq!(t.claim(id, p), 3 * STAKE);
+    assert_eq!(t.balance(p), 80 + 3 * STAKE);
+    assert_eq!(t.balance(&t.contract_id), 0);
+    assert_eq!(t.balance(&t.charity), 0);
+}

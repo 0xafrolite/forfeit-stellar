@@ -4,9 +4,17 @@
 //! Friends stake the contract asset (testnet XLM via its Stellar Asset
 //! Contract for the MVP) into this contract on a goal. Each period a
 //! participant submits a proof hash; a creator-chosen referee (disclosed
-//! before anyone joins) confirms or rejects it. Participants who can no
-//! longer reach the required number of confirmed check-ins, counting
-//! check-ins still pending referee review, can be marked failed by
+//! before anyone joins) confirms or rejects it. Other participants can
+//! flag a confirmed check-in they believe is fake; once enough distinct
+//! participants flag it (see dispute_checkin for the threshold), the
+//! check-in reopens as Disputed and goes back to the referee, who either
+//! upholds it (confirm, final for that proof) or overturns it (reject,
+//! and the participant may resubmit in the same period). While disputed
+//! a check-in counts as pending, not confirmed, so it holds settlement
+//! for the review grace period exactly like an unreviewed check-in.
+//! Participants who can no longer reach the required number of
+//! confirmed check-ins, counting check-ins still pending referee
+//! review, can be marked failed by
 //! anyone. After the end time anyone can settle, except that settlement
 //! waits for the referee review grace period while any check-in is
 //! still pending, so nobody can front-run the referee at the end time
@@ -153,8 +161,10 @@ pub struct Challenge {
     pub participant_count: u32,
     pub finisher_count: u32,
     pub failed_count: u32,
-    /// Check-ins submitted but not yet confirmed or rejected. While
-    /// this is non-zero, settlement waits for the review grace period.
+    /// Check-ins awaiting a referee decision: submitted but not yet
+    /// confirmed or rejected, plus confirmed check-ins reopened by a
+    /// dispute and awaiting re-review. While this is non-zero,
+    /// settlement waits for the review grace period.
     pub pending_checkins: u32,
     /// Settlement fields, set by settle or cancel, zero while Open.
     /// claim_amount is what each entitled participant pulls with
@@ -185,16 +195,20 @@ pub struct Participant {
     /// participant leaves before the start.
     pub index: u32,
     pub confirmed_checkins: u32,
-    /// Submitted check-ins awaiting referee review. Counted as
-    /// potentially confirmable by mark_failed, so a slow referee can
-    /// never cause an irreversible failure marking.
+    /// Check-ins awaiting a referee decision: submitted check-ins
+    /// not yet reviewed, plus disputed check-ins awaiting re-review.
+    /// Counted as potentially confirmable by mark_failed, so a slow
+    /// referee can never cause an irreversible failure marking.
     pub pending_checkins: u32,
     pub failed: bool,
-    /// Guaranteed finisher: set once, in the confirm that takes
-    /// confirmed_checkins to required_checkins, and never unset. A
-    /// finisher cannot be marked failed and cannot leave (leaving
-    /// closes at the start), so at settle time the finishers are
-    /// exactly the flagged participants and finisher_count is exact.
+    /// Finisher: set in the confirm that takes confirmed_checkins to
+    /// required_checkins. The one way it is unset is a dispute that
+    /// reopens a confirmed check-in and drops confirmed_checkins back
+    /// below required_checkins; a referee uphold that restores the
+    /// count sets it again. A finisher cannot be marked failed and
+    /// cannot leave (leaving closes at the start), so at settle time
+    /// the finishers are exactly the flagged participants and
+    /// finisher_count is exact.
     pub finisher: bool,
     /// True once this participant has pulled their payout or refund
     /// with claim(). A second claim is rejected.
@@ -208,6 +222,11 @@ pub enum CheckinStatus {
     Pending = 0,
     Confirmed = 1,
     Rejected = 2,
+    /// Was Confirmed, then enough other participants flagged it to
+    /// reopen it for referee re-review. Counts as pending, not
+    /// confirmed, until the referee upholds (Confirmed) or overturns
+    /// (Rejected) it.
+    Disputed = 3,
 }
 
 #[contracttype]
@@ -215,6 +234,12 @@ pub enum CheckinStatus {
 pub struct Checkin {
     pub proof_hash: BytesN<32>,
     pub status: CheckinStatus,
+    /// Distinct participants who have flagged this proof as fake.
+    /// Zero on submission and on resubmission of a new proof after a
+    /// rejection. Kept after a dispute is upheld, so readers can see
+    /// the proof was disputed and upheld; an upheld proof cannot be
+    /// flagged again.
+    pub dispute_flags: u32,
 }
 
 #[contracttype]
@@ -231,6 +256,12 @@ pub enum DataKey {
     /// so join and leave never rewrite an unbounded list.
     ParticipantIndex(u64, u32),
     Checkin(u64, Address, u32),
+    /// One dispute flag: (challenge_id, participant, period, disputer)
+    /// to the proof hash that was flagged. Storing the hash means the
+    /// same disputer can flag a different proof resubmitted for the
+    /// same period after a rejection, but can never flag the same
+    /// proof twice.
+    DisputeFlag(u64, Address, u32, Address),
 }
 
 #[contracterror]
@@ -266,6 +297,19 @@ pub enum Error {
     /// claim() called after settle by a participant who is not a
     /// finisher, so nothing is payable to them.
     NothingToClaim = 23,
+    /// dispute_checkin() called on a check-in that is not Confirmed
+    /// (still Pending, or Rejected), so there is no confirmed proof
+    /// to flag.
+    CheckinNotConfirmed = 24,
+    /// dispute_checkin() called by a participant on their own proof.
+    CannotDisputeOwnCheckin = 25,
+    /// dispute_checkin() called by a participant who already flagged
+    /// this exact proof. One flag per participant per proof.
+    DuplicateDisputeFlag = 26,
+    /// dispute_checkin() called on a check-in that is already
+    /// Disputed and awaiting re-review, or that was disputed and
+    /// upheld by the referee, which is final for that proof.
+    CheckinAlreadyDisputed = 27,
 }
 
 // ---------------------------------------------------------------------------
@@ -337,6 +381,34 @@ pub struct CheckinRejected {
     pub challenge_id: u64,
     pub participant: Address,
     pub period: u32,
+}
+
+/// One participant flagged a confirmed check-in. Emitted for every
+/// recorded flag, including the flag that reaches the threshold and
+/// reopens the check-in (which also emits CheckinDisputed).
+#[contractevent]
+pub struct CheckinFlagged {
+    #[topic]
+    pub challenge_id: u64,
+    pub participant: Address,
+    pub period: u32,
+    pub disputer: Address,
+    /// Flag count after this flag.
+    pub dispute_flags: u32,
+    /// Flags needed to reopen this check-in.
+    pub threshold: u32,
+}
+
+/// The flag threshold was reached: the check-in is now Disputed and
+/// back with the referee. It counts as pending, not confirmed, until
+/// the referee upholds or overturns it.
+#[contractevent]
+pub struct CheckinDisputed {
+    #[topic]
+    pub challenge_id: u64,
+    pub participant: Address,
+    pub period: u32,
+    pub dispute_flags: u32,
 }
 
 #[contractevent]
@@ -477,6 +549,48 @@ fn save_checkin(
     env.storage()
         .persistent()
         .extend_ttl(&key, extend_to, extend_to);
+}
+
+fn save_dispute_flag(
+    env: &Env,
+    challenge: &Challenge,
+    participant: &Address,
+    period: u32,
+    disputer: &Address,
+    proof_hash: &BytesN<32>,
+) {
+    let key = DataKey::DisputeFlag(
+        challenge.id,
+        participant.clone(),
+        period,
+        disputer.clone(),
+    );
+    env.storage().persistent().set(&key, proof_hash);
+    let extend_to = ttl_extend_to(env, challenge.end_time);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, extend_to, extend_to);
+}
+
+/// Distinct flags needed to reopen a confirmed check-in, from the
+/// participant count: 1 in a two-participant challenge (the only
+/// other participant), otherwise a tenth of the participants rounded
+/// up, at least 2 and at most 10, and never more than the number of
+/// participants other than the proof owner. A single-participant
+/// challenge returns 1 but is unreachable, because the sole
+/// participant cannot flag their own proof and nobody else is a
+/// participant. The count cannot change once check-ins exist (joining
+/// and leaving close at the start), so the threshold is stable for
+/// the whole dispute window.
+fn dispute_threshold(participant_count: u32) -> u32 {
+    if participant_count <= 2 {
+        return 1;
+    }
+    let tenth = participant_count / 10 + u32::from(participant_count % 10 != 0);
+    core::cmp::min(
+        core::cmp::min(10, core::cmp::max(2, tenth)),
+        participant_count - 1,
+    )
 }
 
 fn transfer(env: &Env, asset: &Address, from: &Address, to: &Address, amount: i128) {
@@ -828,7 +942,11 @@ impl ForfeitContract {
     }
 
     /// Submit a proof hash for the current period. Returns the period index.
-    /// Resubmission is allowed only after the referee rejected the period.
+    /// Resubmission is allowed only after the referee rejected the period,
+    /// including a rejection that overturned a disputed check-in. A
+    /// resubmitted proof starts with zero dispute flags; participants who
+    /// flagged the rejected proof may flag the new proof, unless the
+    /// resubmitted hash is identical to the one they already flagged.
     pub fn submit_checkin(
         env: Env,
         challenge_id: u64,
@@ -874,6 +992,7 @@ impl ForfeitContract {
             &Checkin {
                 proof_hash: proof_hash.clone(),
                 status: CheckinStatus::Pending,
+                dispute_flags: 0,
             },
         );
         p.pending_checkins = p.pending_checkins.checked_add(1).ok_or(Error::Overflow)?;
@@ -888,7 +1007,9 @@ impl ForfeitContract {
         Ok(period)
     }
 
-    /// Referee-only: confirm a pending check-in.
+    /// Referee-only: confirm a pending check-in, or uphold a disputed
+    /// check-in, restoring its confirmed count and finisher status.
+    /// Upholding is final for that proof: it cannot be flagged again.
     pub fn confirm_checkin(
         env: Env,
         challenge_id: u64,
@@ -900,8 +1021,8 @@ impl ForfeitContract {
         Self::review_checkin(&env, challenge, &participant, period, true)
     }
 
-    /// Referee-only: reject a pending check-in (participant may resubmit
-    /// within the same period).
+    /// Referee-only: reject a pending check-in, or overturn a disputed
+    /// check-in (participant may resubmit within the same period).
     pub fn reject_checkin(
         env: Env,
         challenge_id: u64,
@@ -913,6 +1034,162 @@ impl ForfeitContract {
         Self::review_checkin(&env, challenge, &participant, period, false)
     }
 
+    /// Flag another participant's confirmed check-in as fake proof.
+    /// Returns the flag count after this flag. Only a participant of
+    /// the same challenge may flag, never their own proof, and only
+    /// once per proof. The referee can never flag, because the
+    /// referee may not join.
+    ///
+    /// Below the threshold (see dispute_threshold) the flag is only
+    /// recorded and the check-in stays Confirmed with every counter
+    /// unchanged. The flag that reaches the threshold reopens the
+    /// check-in: status becomes Disputed, the participant's confirmed
+    /// count drops by one and their pending count (and the
+    /// challenge's) rises by one, so the check-in counts as pending
+    /// for mark_failed and holds settlement for the review grace
+    /// period exactly like an unreviewed check-in. If that drop takes
+    /// a finisher below required_checkins, the finisher flag and
+    /// finisher_count drop with it. The referee then upholds with
+    /// confirm_checkin (restoring the counts, final for that proof)
+    /// or overturns with reject_checkin (the participant may resubmit
+    /// in the same period). Further flags while Disputed are
+    /// rejected, and an upheld proof cannot be flagged again, so one
+    /// proof can be reopened at most once.
+    ///
+    /// Flagging is possible while the challenge is Open, including
+    /// after end_time and after the review grace period, up to
+    /// settlement: settlement is the finality point, as it already is
+    /// for referee review. A dispute reopened after the grace period
+    /// therefore does not hold settlement back, so participants who
+    /// want the referee to re-review should flag before the grace
+    /// period ends.
+    pub fn dispute_checkin(
+        env: Env,
+        challenge_id: u64,
+        participant: Address,
+        period: u32,
+        disputer: Address,
+    ) -> Result<u32, Error> {
+        disputer.require_auth();
+        let mut challenge = load_challenge(&env, challenge_id)?;
+        if challenge.status != Status::Open {
+            return Err(Error::NotOpen);
+        }
+        if period >= challenge.num_periods {
+            return Err(Error::InvalidPeriod);
+        }
+        if load_participant(&env, challenge_id, &disputer).is_none() {
+            return Err(Error::NotParticipant);
+        }
+        if disputer == participant {
+            return Err(Error::CannotDisputeOwnCheckin);
+        }
+        // Load the proof owner before mutating anything, so the
+        // threshold transition below can never half-apply.
+        let mut p =
+            load_participant(&env, challenge_id, &participant).ok_or(Error::NotParticipant)?;
+        let mut checkin: Checkin = env
+            .storage()
+            .persistent()
+            .get(&DataKey::Checkin(
+                challenge_id,
+                participant.clone(),
+                period,
+            ))
+            .ok_or(Error::CheckinNotFound)?;
+        match checkin.status {
+            CheckinStatus::Confirmed => {}
+            CheckinStatus::Disputed => return Err(Error::CheckinAlreadyDisputed),
+            CheckinStatus::Pending | CheckinStatus::Rejected => {
+                return Err(Error::CheckinNotConfirmed)
+            }
+        }
+        let threshold = dispute_threshold(challenge.participant_count);
+        if checkin.dispute_flags >= threshold {
+            // Confirmed with a full flag count can only mean the
+            // referee already upheld this proof after a dispute.
+            // That decision is final for this proof.
+            return Err(Error::CheckinAlreadyDisputed);
+        }
+        let flag_key = DataKey::DisputeFlag(
+            challenge_id,
+            participant.clone(),
+            period,
+            disputer.clone(),
+        );
+        if let Some(flagged_proof) = env
+            .storage()
+            .persistent()
+            .get::<DataKey, BytesN<32>>(&flag_key)
+        {
+            if flagged_proof == checkin.proof_hash {
+                return Err(Error::DuplicateDisputeFlag);
+            }
+            // A different proof was resubmitted for this period after
+            // a rejection, so this participant may flag the new proof.
+            // The entry below is overwritten with the new hash.
+        }
+
+        let flags = checkin
+            .dispute_flags
+            .checked_add(1)
+            .ok_or(Error::Overflow)?;
+        let reopen = flags >= threshold;
+        if reopen {
+            // Confirmed becomes pending. Every counter move is
+            // computed before any write, so an inconsistency fails
+            // cleanly instead of half-applying the reopen.
+            p.confirmed_checkins = p
+                .confirmed_checkins
+                .checked_sub(1)
+                .ok_or(Error::Overflow)?;
+            p.pending_checkins = p.pending_checkins.checked_add(1).ok_or(Error::Overflow)?;
+            challenge.pending_checkins = challenge
+                .pending_checkins
+                .checked_add(1)
+                .ok_or(Error::Overflow)?;
+            if p.finisher && p.confirmed_checkins < challenge.required_checkins {
+                p.finisher = false;
+                challenge.finisher_count = challenge
+                    .finisher_count
+                    .checked_sub(1)
+                    .ok_or(Error::Overflow)?;
+            }
+            checkin.status = CheckinStatus::Disputed;
+        }
+        checkin.dispute_flags = flags;
+
+        save_dispute_flag(
+            &env,
+            &challenge,
+            &participant,
+            period,
+            &disputer,
+            &checkin.proof_hash,
+        );
+        save_checkin(&env, &challenge, &participant, period, &checkin);
+        if reopen {
+            save_participant(&env, &challenge, &p);
+            save_challenge(&env, &challenge);
+        }
+        bump_challenge_ttls(&env, &challenge);
+
+        CheckinFlagged {
+            challenge_id,
+            participant: participant.clone(),
+            period,
+            disputer,
+            dispute_flags: flags,
+            threshold,
+        }
+        .publish(&env);
+        if reopen {
+            CheckinDisputed { challenge_id, participant, period, dispute_flags: flags }
+                .publish(&env);
+        }
+        Ok(flags)
+    }
+
     fn review_checkin(
         env: &Env,
         mut challenge: Challenge,
@@ -921,8 +1198,9 @@ impl ForfeitContract {
         confirm: bool,
     ) -> Result<(), Error> {
         // Confirming/rejecting after end_time but before settlement is
-        // allowed: the referee may need to review the final period.
-        // Settlement cannot front-run this while check-ins are pending
+        // allowed: the referee may need to review the final period or
+        // re-review a disputed check-in. Settlement cannot front-run
+        // this while check-ins are pending, disputed ones included
         // (see the review grace period in settle).
         if challenge.status != Status::Open {
             return Err(Error::NotOpen);
@@ -939,7 +1217,13 @@ impl ForfeitContract {
                 period,
             ))
             .ok_or(Error::CheckinNotFound)?;
-        if checkin.status != CheckinStatus::Pending {
+        // Reviewable from Pending (first review) and from Disputed
+        // (re-review after participants flagged a confirmed proof).
+        // Confirmed and Rejected are not reviewable; a confirmed
+        // proof can only come back through dispute_checkin.
+        if checkin.status != CheckinStatus::Pending
+            && checkin.status != CheckinStatus::Disputed
+        {
             return Err(Error::CheckinNotPending);
         }
         // Load the participant before mutating anything. A check-in can
@@ -948,6 +1232,42 @@ impl ForfeitContract {
         let mut p =
             load_participant(env, challenge.id, participant).ok_or(Error::NotParticipant)?;
 
+        // Counter maths is identical from Pending and from Disputed,
+        // because dispute_checkin already moved the check-in from
+        // confirmed to pending when it reopened. So confirming adds
+        // one confirmed and removes one pending in both cases, which
+        // restores a disputed check-in exactly, and rejecting only
+        // removes one pending in both cases: a disputed check-in was
+        // already taken out of the confirmed count at dispute time
+        // and must not be subtracted again here. dispute_flags is
+        // left as recorded: kept on an upheld proof so it cannot be
+        // flagged again, and reset by resubmission after a rejection.
+        // Every move is computed before any write.
+        let participant_pending = p.pending_checkins.checked_sub(1).ok_or(Error::Overflow)?;
+        let challenge_pending = challenge
+            .pending_checkins
+            .checked_sub(1)
+            .ok_or(Error::Overflow)?;
+        let confirmed_checkins = if confirm {
+            p.confirmed_checkins
+                .checked_add(1)
+                .ok_or(Error::Overflow)?
+        } else {
+            p.confirmed_checkins
+        };
+        let becomes_finisher = confirm
+            && !p.failed
+            && !p.finisher
+            && confirmed_checkins >= challenge.required_checkins;
+        let finisher_count = if becomes_finisher {
+            challenge
+                .finisher_count
+                .checked_add(1)
+                .ok_or(Error::Overflow)?
+        } else {
+            challenge.finisher_count
+        };
+
         checkin.status = if confirm {
             CheckinStatus::Confirmed
         } else {
@@ -955,32 +1275,27 @@ impl ForfeitContract {
         };
         save_checkin(env, &challenge, participant, period, &checkin);
 
-        p.pending_checkins = p.pending_checkins.saturating_sub(1);
-        if confirm {
-            p.confirmed_checkins = p
-                .confirmed_checkins
-                .checked_add(1)
-                .ok_or(Error::Overflow)?;
-            // Guaranteed-finisher transition, exactly once: the
-            // confirm that reaches required_checkins flags the
-            // participant and increments the running finisher counter
-            // that settle later reads in O(1). Further confirms do
-            // not recount. A failed participant can never reach this:
-            // mark_failed only fires when confirmed plus pending plus
-            // remaining periods is already below required, so even
-            // confirming every pending check-in falls short. The
-            // failed check is defence in depth.
-            if !p.failed && !p.finisher && p.confirmed_checkins >= challenge.required_checkins {
-                p.finisher = true;
-                challenge.finisher_count = challenge
-                    .finisher_count
-                    .checked_add(1)
-                    .ok_or(Error::Overflow)?;
-            }
+        p.pending_checkins = participant_pending;
+        p.confirmed_checkins = confirmed_checkins;
+        // Finisher transition: the confirm that reaches
+        // required_checkins flags the participant and increments the
+        // running finisher counter that settle later reads in O(1).
+        // Further confirms do not recount. The same transition
+        // restores a finisher whose disputed check-in is upheld,
+        // because the dispute cleared the flag when it dropped the
+        // confirmed count below required. A failed participant can
+        // never reach this: mark_failed only fires when confirmed
+        // plus pending (disputed check-ins included) plus remaining
+        // periods is already below required, so even confirming
+        // every pending check-in falls short. The failed check is
+        // defence in depth.
+        if becomes_finisher {
+            p.finisher = true;
         }
         save_participant(env, &challenge, &p);
 
-        challenge.pending_checkins = challenge.pending_checkins.saturating_sub(1);
+        challenge.pending_checkins = challenge_pending;
+        challenge.finisher_count = finisher_count;
         save_challenge(env, &challenge);
         bump_challenge_ttls(env, &challenge);
 
@@ -1006,10 +1321,11 @@ impl ForfeitContract {
     /// Permissionless: mark a participant failed once it is mathematically
     /// impossible for them to reach `required_checkins`, i.e.
     /// confirmed + pending + remaining_periods < required_checkins,
-    /// where elapsed periods are fully-ended periods. Pending check-ins
-    /// count as potentially confirmable, so a slow referee can never
-    /// make an on-time participant irreversibly failed. The remaining
-    /// term may double-count the current period (if its check-in is
+    /// where elapsed periods are fully-ended periods. Pending check-ins,
+    /// disputed ones awaiting re-review included, count as potentially
+    /// confirmable, so a slow referee can never make an on-time
+    /// participant irreversibly failed. The remaining term may
+    /// double-count the current period (if its check-in is
     /// already pending or confirmed), which only ever delays a failure
     /// marking, never causes a false one. Also covers now >= end_time
     /// with confirmed + pending < required.
@@ -1069,10 +1385,13 @@ impl ForfeitContract {
     /// While any check-in is still pending referee review, settlement
     /// additionally waits until end_time + REVIEW_GRACE_SECS, so a
     /// third party cannot settle in the first ledger after the end and
-    /// turn on-time but unreviewed proof into a failure. Once the
-    /// referee has reviewed everything, settlement is immediate. If
-    /// the referee never reviews, pending check-ins count as
-    /// unconfirmed after the grace period and funds still move.
+    /// turn on-time but unreviewed proof into a failure. Disputed
+    /// check-ins count in pending_checkins, so a reopened proof holds
+    /// settlement for the same grace period while the referee
+    /// re-reviews it. Once the referee has reviewed everything,
+    /// settlement is immediate. If the referee never reviews, pending
+    /// and disputed check-ins count as unconfirmed after the grace
+    /// period and funds still move.
     ///
     /// Split mode: finishers share the pot equally, dust to charity.
     /// Charity mode: finishers get their stake back, the rest to charity.
@@ -1082,8 +1401,10 @@ impl ForfeitContract {
     /// the participants flagged finisher when their confirmed count
     /// reached required_checkins, so finisher_count is already exact
     /// and nobody is looped over. Pending check-ins left unreviewed
-    /// after the grace period simply never set that flag. Settle
-    /// stores claim_amount and charity_amount on the challenge, sends
+    /// after the grace period simply never set that flag, and a
+    /// disputed check-in left unreviewed already had the flag and the
+    /// confirmed count removed when it reopened. Settle stores
+    /// claim_amount and charity_amount on the challenge, sends
     /// the charity amount in this same transaction (one bounded
     /// transfer, to the charity wallet current at settle time), and
     /// finishers then pull claim_amount each with claim().
@@ -1348,6 +1669,15 @@ impl ForfeitContract {
         env.storage()
             .persistent()
             .get(&DataKey::Checkin(challenge_id, participant, period))
+    }
+
+    /// Distinct flags needed to reopen a confirmed check-in in this
+    /// challenge, so clients can show flag progress against the same
+    /// threshold dispute_checkin enforces.
+    pub fn get_dispute_threshold(env: Env, challenge_id: u64) -> Result<u32, Error> {
+        Ok(dispute_threshold(
+            load_challenge(&env, challenge_id)?.participant_count,
+        ))
     }
 
     pub fn challenge_count(env: Env) -> u64 {
