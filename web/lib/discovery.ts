@@ -123,7 +123,7 @@ function trendingScore(item: Omit<LiveListItem, "trendingScore">, contractCount:
     recency;
   // Ended challenges keep a score for ordering inside the Ended tab,
   // but live challenges should win the Trending list overall.
-  return item.group === "ended" ? score * 0.1 : score;
+  return item.group === "ended" ? score * 0.01 : score;
 }
 
 function parseItem(id: number, raw: unknown, contractCount: number): LiveListItem | null {
