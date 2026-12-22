@@ -14,7 +14,15 @@ export default function ErrorPage({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error(error);
+    // Never swallow a crash silently: message, digest and stack go
+    // to the console so the exact fault is visible in devtools and
+    // in any error reporting wired up later.
+    console.error(
+      "[forfeit] page crash:",
+      error.message,
+      error.digest ? `digest=${error.digest}` : "",
+      error.stack ?? "",
+    );
   }, [error]);
 
   return (

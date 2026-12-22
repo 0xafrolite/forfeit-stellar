@@ -200,6 +200,27 @@ export default function LiveChallenge({ idText }: { idText: string }) {
     String(row.period + 1),
   ]);
 
+  // Role and period derived from possibly-null challenge state.
+  // These, and every hook below, must stay above the loading,
+  // archived and not-found early returns: a hook that only runs
+  // once data arrives changes the hook count between renders and
+  // React throws, which is what crashed every live challenge page
+  // into the error boundary after loading.
+  const me = wallet?.address ?? "";
+  const isCreator = me !== "" && challenge !== null && me === challenge.creator;
+  const isReferee = me !== "" && challenge !== null && me === challenge.referee;
+  const currentPeriod =
+    challenge !== null &&
+    challenge.periodSecs > 0 &&
+    challenge.numPeriods > 0 &&
+    nowSec >= challenge.startTime &&
+    nowSec < challenge.endTime
+      ? Math.min(
+          challenge.numPeriods - 1,
+          Math.floor((nowSec - challenge.startTime) / challenge.periodSecs),
+        )
+      : -1;
+
   useEffect(() => {
     const timer = window.setInterval(
       () => setNowSec(Math.floor(Date.now() / 1000)),
@@ -380,6 +401,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
         setArchived(old);
         setLoadError("");
       } else {
+        console.error("[forfeit] live challenge load failed:", err);
         setLoadError(
           err instanceof LiveError
             ? err.message
@@ -814,6 +836,18 @@ export default function LiveChallenge({ idText }: { idText: string }) {
     setProofPreview(url);
   }
 
+  // Auto-load proof previews when a cached proof token exists.
+  // This hook must stay above every early return below, or the
+  // hook count changes once data loads and React crashes the page.
+  useEffect(() => {
+    if (autoProofTried.current || proofViewStarted || !wallet) return;
+    if (!(isReferee || myEntry || isCreator)) return;
+    if (!hasCachedProofToken(wallet.address)) return;
+    autoProofTried.current = true;
+    void loadProofPhotos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallet, isReferee, myEntry, isCreator, proofViewStarted]);
+
   if (loading) {
     return (
       <div className="skeleton-card u-mt-8" role="status" aria-label="Loading live challenge">
@@ -879,14 +913,8 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   }
 
   const c = challenge;
-  const me = wallet?.address ?? "";
-  const isCreator = me !== "" && me === c.creator;
-  const isReferee = me !== "" && me === c.referee;
   const started = nowSec >= c.startTime;
   const ended = nowSec >= c.endTime;
-  const currentPeriod = started && !ended
-    ? Math.min(c.numPeriods - 1, Math.floor((nowSec - c.startTime) / c.periodSecs))
-    : -1;
   const myCheckinNow =
     currentPeriod >= 0 && me ? checkins[`${me}:${currentPeriod}`] : null;
   // No participant cap: joining only needs the challenge to be open,
@@ -971,14 +999,6 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   const claimNotes = txNotes.filter((note) => note.label.startsWith("Claim"));
   const lowBalance =
     wallet !== null && balance !== null && balance < c.stakeStroops + 10_000_000n;
-  useEffect(() => {
-    if (autoProofTried.current || proofViewStarted || !wallet) return;
-    if (!(isReferee || myEntry || isCreator)) return;
-    if (!hasCachedProofToken(wallet.address)) return;
-    autoProofTried.current = true;
-    void loadProofPhotos();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallet, isReferee, myEntry, isCreator, proofViewStarted]);
 
   const busy = busyAction !== "";
 

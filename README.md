@@ -544,6 +544,15 @@ MIT (hackathon open-source submission).
   numbers restart per contract, so an old link can also ask for the
   archive explicitly: `/live/8?contract=previous`.
 - Page HTML is served no-store so a phone never loads a cached page
-  pointing at code chunks from an old build ("This page could not
-  load" after frequent deploys). A plain error boundary with reload
-  covers any remaining render crash.
+  pointing at code chunks from an old build. A plain error boundary
+  with reload covers any remaining render crash, and logs the error
+  message, digest and stack to the console, never silently.
+- Live challenge page crash, fixed 22 Dec 2026: the auto-load proof
+  `useEffect` sat after the loading, archived and not-found early
+  returns in `web/components/LiveChallenge.tsx`, so the hook count
+  changed once data arrived and React threw on every live challenge
+  page. All hooks and role/period derivation now sit above every
+  early return. Rule for future rounds: never add a hook below a
+  conditional return in this component. Verified by rendering
+  /live/7, /live/8 and /live/9 with real testnet data in a headless
+  DOM after the fix.
