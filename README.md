@@ -1,23 +1,24 @@
-# Forfeit: put money where your mouth is
+# Forfeit - beat yourself to a challenge
 
-**Social accountability staking on Stellar.** Create a challenge ("6am club for 7 days",
-"gym 4× this week", "post a video every day for 14 days"), friends join by staking XLM
-into a Soroban escrow contract, everyone checks in each period with proof, and a
-creator-chosen referee confirms or rejects it. Finish and you split the pot with the
-other finishers. Flake, and your stake is forfeited to them, or to charity, if the
-challenge is set that way. Nobody holds the money, nobody can "forget" to pay out.
+**Forfeit - beat yourself to a challenge. Win your challenge, get your money
+back. Lose, and it goes to the other participants or the charity pool.**
+Pick a challenge, put money in with friends, check in every day with proof,
+a referee the creator picks approves or rejects it, and winners get paid
+automatically. Under the hood the pot sits in a Soroban escrow contract on
+Stellar, so nobody holds the money and nobody can forget to pay out.
 
 Built for **Stellar Hacks: Full Orbit** (DoraHacks, deadline 29 Dec 2026 20:00 UTC,
 target submission 28 Dec). Standalone project.
 
 > ⚠️ **No real money.** The web demo is simulated locally. The contract is
-> proven live on Stellar futurenet (valueless XLM); testnet deployment is
-> pending because testnet rent pricing currently exceeds the transaction fee
-> cap (see Blockers). No mainnet until it is fully functional and reviewed.
+> proven live on Stellar testnet (valueless XLM), contract
+> `CB4WS4TDM23GQQHXRWM3N4IMARU3H3H2SYL2WSZJ3SEI4T5IRMYZ442J`, full loop
+> settled 22 Dec 2026 (see `DEPLOYMENT.md`). No mainnet until it is fully
+> functional and reviewed.
 
 ## Status / handoff
 
-_Last updated: 22 Dec 2026, polish pass (build day 1). This section is
+_Last updated: 22 Dec 2026, founder corrections round 2 (build day 1). This section is
 the living handoff, update it at every milestone so anyone (human or agent) can
 continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 
@@ -35,7 +36,15 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   https://web-production-7b601819.up.railway.app
 - [x] GitHub repo live: https://github.com/Okiki3/forfeit-stellar
   (first snapshot push `c8221f85`, 22 Dec)
-- [x] **Full loop proven live on futurenet** (22 Dec): contract
+- [x] **Full loop proven live on testnet** (22 Dec): contract
+  `CB4WS4TDM23GQQHXRWM3N4IMARU3H3H2SYL2WSZJ3SEI4T5IRMYZ442J`, 4 stake 20 XLM,
+  check-ins + referee confirms, 1 flakes, settle pays 3 finishers, dust to
+  charity, contract emptied. The WASM upload quoted 3,975.99 XLM resource fee
+  (testnet rent, about 9.3x the 429.5 XLM uint32 inner fee cap) and landed
+  via a CAP-66 fee-bump transaction, now built into `scripts/demo.mjs`.
+  Tx hashes in `DEPLOYMENT.md` / `scripts/deployment.json`. Web app wiring
+  point for the contract ID: `web/lib/onchain.ts`.
+- [x] **Full loop proven live on futurenet** (22 Dec, earlier same day): contract
   `CDZXXNBLL7JN7VBIBYTRFXQNTO7Q44XIEVYNCZXFGC6X4U5HCNSSUSQK`, 4 stake 20 XLM,
   check-ins + referee confirms, 1 flakes, settle pays 3 finishers, dust to
   charity, contract emptied. Tx hashes in `DEPLOYMENT.md` /
@@ -58,21 +67,23 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   All copy audited for accuracy: futurenet proof is labelled futurenet,
   testnet is never claimed live until it is.
 
+- [x] Founder corrections round 2 (22 Dec): plain user copy everywhere
+  (founder tagline above), all hackathon/internal/dev language removed from
+  the user-facing site, demo top banner removed, clean professional footer,
+  full design system with type, spacing, color, radius and component tokens
+  documented in [`web/DESIGN.md`](./web/DESIGN.md) and applied on every page.
+
 ### In progress
-- [ ] Stellar **testnet** deployment (see blocker below) + live demo flow -
-  retry `make demo` as testnet rent resamples
+- [ ] Live wallet staking in the web app against the testnet contract
+  (proof section already wired to the testnet contract ID in
+  `web/lib/onchain.ts`; the playable challenge flow is still the free demo)
 
 ### Blockers
-- **Testnet deploy blocked by rent fees (22 Dec):** simulating WASM upload on
-  Stellar testnet quotes a resource fee of ~3,674 XLM, above the 429.5 XLM
-  transaction fee cap (uint32 stroops); re-simulated 22 Dec 14:53 UTC at
-  38,228,334,596 stroops ≈ 3,822.83 XLM (still ~8.9× over cap, simulate only,
-  nothing submitted). Capped attempts fail on-chain with
-  `insufficient_refundable_fee`. Same upload simulates at ~24.6 XLM on mainnet
-  and ~1.4 XLM on futurenet, so this is testnet state-rent pricing, not the
-  contract. Plan: keep retrying testnet (rent rate resamples), prove the full
-  loop live on futurenet meanwhile, and deploy to testnet the moment the rate
-  allows. No mainnet without founder approval. Details in `DEPLOYMENT.md`.
+- None for testnet deployment. Testnet rent pricing still quotes thousands of
+  XLM for a WASM upload (3,975.99 XLM on 22 Dec, about 9.3x the 429.5 XLM
+  uint32 inner fee cap), but CAP-66 fee-bump transactions pay resource fees
+  above that cap, and `scripts/demo.mjs` now wraps automatically. Details and
+  evidence in `DEPLOYMENT.md`. No mainnet without founder approval.
 
 ### Next after MVP
 1. Demo video + DoraHacks submission (target 28 Dec 2026)
@@ -125,7 +136,7 @@ Makefile              make test / make demo / make web
   funds; it only renders state and submits signed transactions.
 - **Demo mode** in the web app is a clearly-labelled local simulation so judges can
   run the full loop without wallet setup. It never fakes tx hashes. The live loop
-  runs against the testnet contract (see `DEPLOYMENT.md` once deployed).
+  runs against the testnet contract (see `DEPLOYMENT.md`).
 
 ## Run it
 
@@ -152,7 +163,7 @@ testnet-only, valueless).
 
 ## Deployment
 
-- **Stellar testnet contract:** _deploy blocked by testnet rent fees on 22 Dec, see `DEPLOYMENT.md`; full loop proven live on futurenet meanwhile_
+- **Stellar testnet contract:** `CB4WS4TDM23GQQHXRWM3N4IMARU3H3H2SYL2WSZJ3SEI4T5IRMYZ442J` (live 22 Dec 2026, full loop settled, see `DEPLOYMENT.md`)
 - **Web app (Railway):** https://web-production-7b601819.up.railway.app (auto-deploys from `main`, root `/web`)
 
 ## What's mocked / honest limitations

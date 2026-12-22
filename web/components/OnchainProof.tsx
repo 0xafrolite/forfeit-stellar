@@ -4,19 +4,19 @@ const shortHash = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
 
 /**
  * Real on-chain proof section. Every hash links to Stellar Expert.
- * Futurenet is labelled honestly; testnet blocker stated, not hidden.
+ * Live on Stellar testnet with test money only.
  */
 export default function OnchainProof() {
   return (
     <section className="section" id="proof" aria-labelledby="proof-heading">
-      <p className="eyebrow">Don&apos;t trust us, verify</p>
-      <h2 id="proof-heading">Proven on-chain, not just in the demo</h2>
+      <p className="eyebrow">Real payments, checked by anyone</p>
+      <h2 id="proof-heading">On-chain proof</h2>
       <p className="section-lede">{ONCHAIN_PROOF.summary}</p>
 
       <div className="card proof-card">
         <div className="proof-head">
           <div>
-            <div className="stat-label">Escrow contract · {ONCHAIN_PROOF.networkLabel}</div>
+            <div className="stat-label">Payment contract · {ONCHAIN_PROOF.networkLabel}</div>
             <a
               className="hash proof-contract"
               href={ONCHAIN_PROOF.contractHref}
@@ -26,7 +26,7 @@ export default function OnchainProof() {
               {ONCHAIN_PROOF.contractId}
             </a>
           </div>
-          <span className="pill pill-live">Live contract</span>
+          <span className="pill pill-live">Live</span>
         </div>
 
         <ol className="proof-txs">
@@ -50,10 +50,10 @@ export default function OnchainProof() {
         </ol>
 
         <p className="notice proof-testnet-note" role="note">
-          <strong>Testnet status, honestly:</strong> {ONCHAIN_PROOF.testnetStatus}
+          <strong>Network:</strong> {ONCHAIN_PROOF.testnetStatus}
         </p>
         <p className="proof-repo">
-          Full source, tests (16/16) and deployment record:{" "}
+          See the full code and records on GitHub:{" "}
           <a href={REPO_URL} target="_blank" rel="noreferrer">
             github.com/Okiki3/forfeit-stellar ↗
           </a>

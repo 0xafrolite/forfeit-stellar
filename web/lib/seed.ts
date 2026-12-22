@@ -18,7 +18,7 @@ function participant(
   status: Participant["status"],
   days: Participant["days"],
 ): Participant {
-  return { id, name, addressLabel: "demo account (simulated)", status, days };
+  return { id, name, addressLabel: "Demo player", status, days };
 }
 
 const C = "confirmed" as const;
@@ -34,25 +34,25 @@ export function seedDemoChallenge(): Challenge {
       participantId: "p-adebajo",
       day: 6,
       proofText: "05:58 selfie by the window, daily code in frame (photo: sunrise-d6.jpg)",
-      proofHash: "seeded-demo-hash, submit a check-in to compute a real SHA-256",
+      proofHash: "Demo proof",
       status: "pending",
-      submittedLabel: "Today, 05:58 (simulated)",
+      submittedLabel: "Today, 05:58",
     },
     {
       id: "seed-checkin-sam-d6",
       participantId: "p-sam",
       day: 6,
       proofText: "Up and dressed, kettle on (photo: kitchen-0555.jpg)",
-      proofHash: "seeded-demo-hash, submit a check-in to compute a real SHA-256",
+      proofHash: "Demo proof",
       status: "pending",
-      submittedLabel: "Today, 05:55 (simulated)",
+      submittedLabel: "Today, 05:55",
     },
   ];
 
   return {
     id: DEMO_CHALLENGE_ID,
     title: "Wake up at 6am for 7 days",
-    goal: "Out of bed and proof posted before 06:15, every morning for 7 days. No snooze button. Flake, and you fund the pot.",
+    goal: "Out of bed and proof posted before 06:15, every morning for 7 days. No snooze button.",
     stakeStroops: (xlmToStroops("20") ?? 0n).toString(),
     durationDays: 7,
     requiredCheckins: 7,
@@ -64,7 +64,7 @@ export function seedDemoChallenge(): Challenge {
     status: "active",
     currentDay: 6,
     isDemo: true,
-    createdLabel: "Seeded demo challenge",
+    createdLabel: "Demo challenge",
     participants: [
       participant("p-adebajo", "Adebajo", "active", [C, C, C, C, C, P, U]),
       participant("p-sam", "Sam", "active", [C, C, C, C, C, P, U]),

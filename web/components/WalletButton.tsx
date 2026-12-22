@@ -26,22 +26,19 @@ export default function WalletButton() {
     <div className="wallet">
       <button type="button" className="btn btn-ghost" onClick={checkFreighter}>
         {state === "checking"
-          ? "Checking for Freighter…"
+          ? "Checking…"
           : "Connect wallet"}
       </button>
       {state === "not-found" && (
         <p className="wallet-note" role="status">
-          No Freighter wallet detected in this browser. No problem: demo mode
-          needs no wallet and no real funds. The contract is proven live on
-          Stellar futurenet; live staking switches on when the testnet deploy
-          lands.
+          No wallet found in this browser. No problem. You can try the demo
+          without a wallet and without real money.
         </p>
       )}
       {state === "detected" && (
         <p className="wallet-note" role="status">
-          Freighter detected. Live connect and staking switch on when the
-          testnet deploy lands. Until then this build stays in demo mode, so
-          nothing here can move real funds.
+          Wallet found. Real payments are coming soon. For now, try the
+          demo. It needs no real money.
         </p>
       )}
     </div>

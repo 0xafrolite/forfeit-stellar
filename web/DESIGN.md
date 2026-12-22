@@ -1,0 +1,78 @@
+# Forfeit design system
+
+One system for every page. Tokens live in `app/globals.css` under `:root`.
+No ad hoc font sizes, spacing, colors or radii anywhere. If a value is not a
+token, it does not ship. No em dash character anywhere in this project.
+
+## Type scale
+
+Fixed sizes with fixed line heights. Mobile values swap in once at 640px.
+
+| Token | Desktop | Mobile | Use |
+| --- | --- | --- | --- |
+| display | 56/60 | 40/44 | Landing hero, pot figure |
+| h1 | 40/44 | 32/36 | Page titles, challenge title |
+| h2 | 28/34 | 24/30 | Section and panel headings, card titles |
+| h3 | 20/26 | 18/24 | Card headings, tour title |
+| body-lg | 18/28 | 17/26 | Lede paragraphs, goal text |
+| body | 16/26 | 16/26 | Default text, buttons, inputs |
+| small | 14/21 | 14/21 | Hints, captions under stats, footer |
+| caption | 12/16 | 12/16 | Eyebrows, stat labels, pills, table heads |
+
+Weights: 400 regular, 600 medium, 700 bold, 900 black for display and
+headings. Headings use -0.02em tracking. Captions are uppercase with 0.12em
+tracking. Numbers that can change use tabular figures.
+
+## Spacing
+
+4pt scale only: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64 (`--s1` to `--s16`).
+
+- Page gutter: 20px desktop, 16px mobile. Container max width 1080px.
+- Section spacing: 64px desktop, 48px mobile.
+- Card and panel padding: 24px desktop, 20px mobile.
+- Grid gaps: 16px. Form field gaps: 20px. Inline gaps: 12px.
+- Hero padding: 64px top desktop, 32px mobile.
+
+## Color
+
+- Background `#f7f6f3`, surface `#ffffff`, surface-2 `#f1efe9`.
+- Text primary `#171713`, text secondary `#5c5c55`, border `#e3e0d8`.
+- Primary green `#0d6e3f`, hover `#0a5731`, soft tint `#e7f2ea`.
+- Warning amber `#b45309` with soft tint, only for pending proof and streaks.
+- Danger red `#b3261e` with soft tint, only for failure and errors.
+- One primary. No gradients. Accents stay sparing.
+
+## Radius, shadow, borders
+
+Radius: 8 small, 12 inputs and cells, 16 cards and panels, 24 hero card,
+999 pills and buttons. Shadows: `--shadow-sm` for featured cards,
+`--shadow-md` for hero card and popovers. Borders are 1px `--border`,
+1.5px on inputs and radio cards, 2px primary on the guided demo banner.
+
+## Components
+
+- Buttons: primary (green), secondary (white, border), ghost (transparent,
+  border), danger, confirm. Height 48px, small 40px. Full width on mobile
+  for hero, form and control actions. Tap targets never below 40px.
+- Inputs: 52px height, 16px text so phones do not zoom, label above in
+  bold, hint in small secondary text, error in small danger text, focus
+  ring is primary border plus soft green shadow.
+- Cards and panels: white surface, 1px border, 16px radius, 24px padding.
+- Pills: caption size, pill radius, soft tint backgrounds only.
+- Avatars: 32, 40, 56px. Streak cells 40px, 36px on mobile.
+- Header: sticky, 72px desktop and 64px mobile minimum height, blurred
+  background, nav wraps to its own scrollable row on mobile.
+- Footer: product name, founder tagline, links to Create, Reputation,
+  On-chain proof and GitHub. Nothing else.
+
+## Copy rules
+
+Plain words a normal person gets in 5 seconds. Founder tagline: "Forfeit -
+beat yourself to a challenge. Win your challenge, get your money back.
+Lose, and it goes to the other participants or the charity pool."
+
+No jargon on user pages: no Soroban, escrow, futurenet, rent pricing,
+hackathon, MVP, simulated, localStorage or stroops. Technical detail lives
+only on the On-chain proof section and in the README. Demo state gets a
+small "Demo" label on the demo challenge only. No top banner. Never fake a
+wallet connection, a transaction or a live network claim.

@@ -7,11 +7,11 @@ import { useChallenges } from "../lib/store";
 import { AvatarStack, StreakFlame } from "./ui";
 
 function statusPill(c: Challenge) {
-  if (c.status === "settled") return <span className="pill pill-finished">Settled (simulated)</span>;
-  if (c.status === "ended") return <span className="pill pill-live">Ended, ready to settle</span>;
+  if (c.status === "settled") return <span className="pill pill-finished">Finished and paid</span>;
+  if (c.status === "ended") return <span className="pill pill-live">Ended, ready to pay out</span>;
   return (
     <span className="pill pill-live">
-      Day {Math.min(c.currentDay, c.durationDays)} of {c.durationDays} · live in demo
+      Day {Math.min(c.currentDay, c.durationDays)} of {c.durationDays}
     </span>
   );
 }
@@ -37,14 +37,14 @@ function CardBody({ c, demo }: { c: Challenge; demo?: boolean }) {
     <>
       <div className="card-topline">
         {demo ? (
-          <span className="pill pill-live">Seeded demo, play with it</span>
+          <span className="pill pill-live">Demo</span>
         ) : (
-          <span className="pill">Your challenge · this browser</span>
+          <span className="pill">Your challenge</span>
         )}
-        <span className="pill">{c.mode === "split" ? "Split mode" : "Charity mode"}</span>
-        {pending > 0 && <span className="pill pill-pending">{pending} proof awaiting referee</span>}
+        <span className="pill">{c.mode === "split" ? "Winners split the pot" : "Losers pay charity"}</span>
+        {pending > 0 && <span className="pill pill-pending">{pending} proof waiting for the referee</span>}
       </div>
-      <h3 style={{ marginTop: "0.7rem" }}>{c.title}</h3>
+      <h3>{c.title}</h3>
       <p>{c.goal}</p>
 
       <div className="pot-row">
@@ -73,7 +73,7 @@ function CardBody({ c, demo }: { c: Challenge; demo?: boolean }) {
         </div>
         <div>
           <div className="stat-label">Status</div>
-          <div style={{ paddingTop: "0.45rem" }}>{statusPill(c)}</div>
+          <div className="card-status">{statusPill(c)}</div>
         </div>
       </div>
 
@@ -95,10 +95,9 @@ function CardBody({ c, demo }: { c: Challenge; demo?: boolean }) {
       </p>
       {demo && (
         <p>
-          One friend already slept in and forfeited. Two proofs are waiting on
-          the referee. Jump in, judge them, advance the day, and run
-          settlement to see the finishers split the pot.{" "}
-          <strong style={{ color: "var(--lime)" }}>Start the 2-minute tour →</strong>
+          One friend already slept in and lost their money. Two people are
+          waiting for the referee to check their proof.{" "}
+          <strong className="strong-link">Try the demo →</strong>
         </p>
       )}
     </>
@@ -132,8 +131,8 @@ export default function ChallengeCards() {
       )}
 
       {ready && mine.length > 0 && (
-        <div style={{ marginTop: "1.4rem" }}>
-          <h3 style={{ fontWeight: 900 }}>Your challenges (saved in this browser)</h3>
+        <div className="your-challenges">
+          <h3>Your challenges</h3>
           <div className="two-col">
             {mine.map((c) => (
               <Link key={c.id} href={`/challenge/${c.id}`} className="card challenge-card">
@@ -146,9 +145,9 @@ export default function ChallengeCards() {
 
       {ready && mine.length === 0 && (
         <p className="empty-state">
-          No challenges of your own yet -{" "}
-          <Link href="/create">create one and stake your friends</Link>. It
-          saves in this browser, no wallet needed for the demo.
+          No challenges of your own yet.{" "}
+          <Link href="/create">Create one and challenge your friends</Link>.
+          The demo needs no wallet and no real money.
         </p>
       )}
     </>

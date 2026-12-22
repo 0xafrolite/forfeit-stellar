@@ -1,7 +1,7 @@
 # Forfeit: deployment record
 
-_Last updated: 22 Dec 2026, 14:53 UTC. Testnet is the target; no mainnet without founder
-approval after the MVP is fully functional._
+_Last updated: 22 Dec 2026, 15:13 UTC. Testnet is live (see below); no mainnet without
+founder approval after the MVP is fully functional._
 
 ## GitHub
 
@@ -10,36 +10,99 @@ approval after the MVP is fully functional._
 - Pushes are snapshot commits via the GitHub connector; local git history is
   also kept in this directory.
 
-## Stellar testnet, BLOCKED by rent fees (22 Dec 2026)
+## Stellar testnet, LIVE (22 Dec 2026)
 
-- Contract ID: _pending, deploy currently impossible, see below_
+Full loop proven live on testnet 22 Dec 2026. Reproduce: `make demo`
+(defaults to testnet). Full record: `scripts/deployment.json`.
+
+- Contract: `CB4WS4TDM23GQQHXRWM3N4IMARU3H3H2SYL2WSZJ3SEI4T5IRMYZ442J`
+  https://stellar.expert/explorer/testnet/contract/CB4WS4TDM23GQQHXRWM3N4IMARU3H3H2SYL2WSZJ3SEI4T5IRMYZ442J
+- XLM SAC: `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`
 - WASM: `contracts/forfeit/target/wasm32v1-none/release/forfeit.wasm`,
   18,259 bytes, sha256 `7fa8120bad6e7a86c318cb80ec54edc60e187ecebb34a0a6898096c640d3ad99`
   (build with `stellar contract build`; plain cargo build is refused by
-  soroban-sdk 30's build script)
-- Evidence: `simulateTransaction` for `uploadContractWasm` on testnet quotes
-  `minResourceFee = 36,279,526,781` stroops ≈ **3,674 XLM**, above the
-  4,294,967,295-stroop (~429.5 XLM) transaction fee cap.
-  **Re-checked 22 Dec 2026, 14:53 UTC** (simulate only, throwaway
-  friendbot-funded account, no transaction submitted; testnet ledger
-  6,385,511): `minResourceFee = 38,228,334,596` stroops ≈ **3,822.83 XLM** -
-  still ~8.9× over the cap, and higher than the earlier quote. Two capped attempts
-  (300 XLM and ~429 XLM resource fee) failed on-chain with
-  `insufficient_refundable_fee`:
-  - `ba932401b4a55880f82f45c9076a79586758d65062090828ce63c609cedcb2b8`
-  - `1656496e3ffe651ea4f746247032ee0650783ae27533a04b8eb89092616cb06f`
-- Same upload simulates at ~24.6 XLM on mainnet and ~1.4 XLM on futurenet, so
-  this is testnet state-rent pricing (rent is priced from a state-size window
-  that resamples periodically), not a contract problem.
-- Plan: re-simulate periodically and deploy to testnet as soon as the quoted
-  fee fits under the cap. Reproduce/check with `make demo` (defaults to
-  testnet; it will fail fast at upload while the rate is this high).
+  soroban-sdk 30's build script). The code entry was not present on testnet
+  before this upload (checked via `getLedgerEntries`).
+- Upload WASM tx (fee-bump, see below):
+  `54f52f58ca56cf6a910468ad91253a3f600c075116e54fa3f9c3c42c8ffa8ee3`
+  (ledger 6,385,678, fee charged 34,573,852,329 stroops = 3,457.39 XLM)
+- Deploy tx: `cb0dc0437eedfc96904e7a2ecdff849e45607520e3faec11d35b86f8508e3115`
+  (ledger 6,385,679, fee charged 28,049,714 stroops = 2.80 XLM)
+- Create challenge tx (challenge id 1):
+  `503149e801f25566710d3268e1955fecbb821fee5b332b4be9ea87ae8f35d3bf`
+- Join txs: ada `8d793c4b17fa492a2999ee1646d05549e21f77f90c856ab6a3518e4b3d446818`,
+  sam `2aca493da3b5b443fd96db008de2ae1d61839cf3f5fdbb7992c2b247758048fe`,
+  presh `c58757246a784c8b8d8c6300238565b62ce4ade2bfe071b653ed3b7960122922`,
+  king `72510d9714e921db1163e1074a8d17ab4422097f1b72c70a1759b9e4e71d5746`
+  (contract balance after joins verified: 800,000,000 stroops = 80 XLM pot)
+- 10 check-in + 10 referee-confirm txs (full hashes in
+  `scripts/deployment.json`); king checked in period 0 then flaked periods 1-2
+- Mark-failed tx: `a175af80f08627bd541a7f26778306dd925d3381231ba96c03aa8b7772554e35`
+- Settle tx: `fdf2348f0a3c66c0d6fa592e56df70d27840ab3c4df8a8aa92fc3e8097f2d443`
+- Result verified by balances (each account started at 10,000 testnet XLM,
+  stake 20 XLM): ada 9,951.6721971, sam 9,977.5599865, presh 9,977.5599944,
+  king 9,964.141886, charity 10,000.0000002 (2 stroops dust), contract 0.
+  Finishers each received 26.6666666 XLM from the pot; net balances are lower
+  than on futurenet because testnet rent makes every entry-writing tx cost
+  several XLM in fees right now.
+
+### How the upload got past the fee cap (CAP-66 fee bump)
+
+Testnet state rent is still extreme, so a plain upload tx cannot pay for
+itself: the inner tx fee field is uint32, capped at 4,294,967,295 stroops
+(about 429.5 XLM). Simulate quotes for `uploadContractWasm` on testnet:
+about 3,674 XLM earlier on 22 Dec, 38,228,334,596 stroops (3,822.83 XLM) at
+14:53 UTC, and 39,759,929,822 stroops (3,975.99 XLM, about 9.3x the cap) at
+15:06 UTC, ledger 6,385,664, protocol 30. Two earlier capped attempts failed
+on-chain with `insufficient_refundable_fee`:
+`ba932401b4a55880f82f45c9076a79586758d65062090828ce63c609cedcb2b8` and
+`1656496e3ffe651ea4f746247032ee0650783ae27533a04b8eb89092616cb06f`.
+Same upload simulates at about 24.6 XLM on mainnet and about 1.4 XLM on
+futurenet, so this is testnet rent pricing, not a contract problem.
+
+The fix is CAP-66 (protocol 23, live on testnet at protocol 30): a fee-bump
+transaction may pay a Soroban resource fee above the uint32 cap. The inner tx
+fee stays nominal, `sorobanData.resourceFee` (int64) carries the full amount,
+and the outer fee-bump fee (int64) covers resource fee plus inclusion.
+`scripts/demo.mjs` now does this automatically whenever the simulated
+resource fee exceeds the cap: it assembles the inner tx with a zeroed
+resource fee (the JS SDK builder refuses totals above uint32), patches the
+real resource fee (simulation quote plus a 10% rent-drift buffer, unused
+refundable portion is refunded) into the envelope XDR, signs, wraps it in a
+fee bump paid by the same account, and submits. Fee charged for the upload
+was 3,457.39 XLM of valueless testnet XLM from Friendbot, below the quote
+because the unused refundable rent came back.
+
+Alternatives checked and ruled out:
+
+- WASM size: the release profile was already maximal (`opt-level = "z"`,
+  `lto = true`, `codegen-units = 1`, `panic = "abort"`, `strip = "symbols"`,
+  `debug = 0`). `strip = true` rebuilds to the identical 18,259 bytes and
+  hash. `overflow-checks = false` is refused by the Stellar CLI safety check
+  ("overflow-checks is not enabled for profile release"), so it stays on.
+  Section sizes: code 11,049 bytes, contractspecv0 5,451 bytes, data 879,
+  exports 209, the rest small. Even deleting the whole spec section would
+  leave the upload near 2,800 XLM at current rent, still about 6.5x over the
+  cap, so size was never the blocker. Contract tests stay 16/16.
+- Shorter initial TTL: there is no TTL option on `stellar contract upload` or
+  `stellar contract deploy` (checked `--help`, stellar CLI 30.1.0), and the
+  protocol charges at least the minimum persistent TTL (about 120 days) of
+  rent on entry creation, so a short-TTL upload is not available.
+- Paying less than the simulation quote: the refundable (rent) portion must
+  be covered up front or the tx fails with `insufficient_refundable_fee`, as
+  the two earlier capped attempts showed.
+- A different RPC endpoint cannot change this: rent is priced from network
+  state, not by the RPC provider.
+
+App wiring note: the web app should read the testnet contract ID above in
+`web/lib/onchain.ts` (currently the futurenet proof). That UI change is
+handled separately from this deployment record.
 
 ## Stellar futurenet, interim live proof
 
-Full loop proven live on futurenet 22 Dec 2026 while testnet rent is
-prohibitive. This is **not** the hackathon submission network; it proves the
-deployed contract and demo script end to end. Reproduce:
+Full loop proven live on futurenet 22 Dec 2026 earlier the same day, before
+the CAP-66 fee-bump route landed the testnet deploy above. Testnet is the
+submission network; futurenet remains a second live proof. Reproduce:
 `NETWORK=futurenet make demo`. Full record: `scripts/deployment-futurenet.json`.
 
 - Contract: `CDZXXNBLL7JN7VBIBYTRFXQNTO7Q44XIEVYNCZXFGC6X4U5HCNSSUSQK`

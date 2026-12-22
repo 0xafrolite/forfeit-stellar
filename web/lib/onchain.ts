@@ -1,13 +1,12 @@
-// Real on-chain proof, recorded from scripts/deployment-futurenet.json.
-// Futurenet is Stellar's preview network, valueless, like testnet.
-// Testnet deployment is blocked by state-rent pricing (see DEPLOYMENT.md);
-// nothing here is fabricated and no mainnet contract exists.
+// Real on-chain proof, recorded from scripts/deployment.json.
+// Live on Stellar testnet (test money only). Nothing here is fabricated
+// and no mainnet contract exists.
 
-export const FUTURENET_CONTRACT =
-  "CDZXXNBLL7JN7VBIBYTRFXQNTO7Q44XIEVYNCZXFGC6X4U5HCNSSUSQK";
+export const TESTNET_CONTRACT =
+  "CB4WS4TDM23GQQHXRWM3N4IMARU3H3H2SYL2WSZJ3SEI4T5IRMYZ442J";
 
 const explorer = (kind: "contract" | "tx", id: string) =>
-  `https://stellar.expert/explorer/futurenet/${kind}/${id}`;
+  `https://stellar.expert/explorer/testnet/${kind}/${id}`;
 
 export interface ProofTx {
   label: string;
@@ -24,43 +23,43 @@ const tx = (label: string, detail: string, hash: string): ProofTx => ({
 });
 
 export const ONCHAIN_PROOF = {
-  networkLabel: "Stellar futurenet (preview network, valueless XLM)",
-  contractId: FUTURENET_CONTRACT,
-  contractHref: explorer("contract", FUTURENET_CONTRACT),
+  networkLabel: "Stellar testnet (test money only)",
+  contractId: TESTNET_CONTRACT,
+  contractHref: explorer("contract", TESTNET_CONTRACT),
   summary:
-    "The exact contract in this repo ran the full loop live on 22 Dec 2026: 4 friends staked 20 XLM each into escrow, checked in, the referee confirmed, one flaked and was marked failed, and settlement paid the 3 finishers. Contract balance ended at 0; 2 stroops of dust went to charity.",
+    "This already worked with real transactions on the Stellar test network. Four friends each paid in 20 XLM, checked in every day, a referee approved their proof, one person failed, and the three winners were paid automatically. You can check every payment below.",
   testnetStatus:
-    "Testnet deploy is currently blocked by Stellar testnet state-rent pricing: uploading the contract WASM quotes ~3,823 XLM in resource fees (re-simulated 22 Dec 2026, 14:53 UTC), above the ~429.5 XLM transaction fee cap. The same upload costs ~1.4 XLM on futurenet. We retry testnet as the rent rate resamples, no mainnet, no real funds.",
+    "Live on Stellar testnet with test money only. No real money is used anywhere yet. The demo above lets you try the same flow for free.",
   txs: [
     tx(
-      "Deploy escrow contract",
-      "Soroban contract instance created",
-      "1245df9a4953c82e51f2c2766247aefea89283a17d99503e729f58f98da302f3",
+      "Contract published",
+      "The payment contract went live on testnet",
+      "cb0dc0437eedfc96904e7a2ecdff849e45607520e3faec11d35b86f8508e3115",
     ),
     tx(
-      "Create challenge",
-      "6am Club demo, 20 XLM stake, split mode, creator-chosen referee",
-      "31eded894cb6aa0c6b6cadc97785f10c2f48b9ca0f8355f8456c51cf3162224e",
+      "Challenge created",
+      "Wake up at 6am, 20 XLM each, winners split the pot",
+      "503149e801f25566710d3268e1955fecbb821fee5b332b4be9ea87ae8f35d3bf",
     ),
     tx(
-      "Stake locked (×4)",
-      "Four joins verified the 80 XLM pot in escrow, first join shown",
-      "da980fb6d83e38eb74875819890a0e84ba7bbfbc48f7b25eff41a1234d56eb96",
+      "Four friends paid in",
+      "The pot reached 80 XLM. First payment shown",
+      "8d793c4b17fa492a2999ee1646d05549e21f77f90c856ab6a3518e4b3d446818",
     ),
     tx(
-      "Check-in + referee confirm (×10 each)",
-      "Proof hashes on-chain, referee confirms, first confirm shown",
-      "6a34f2849d9075e374d2c2521917d07981df22aa21866ec54438f88971be81af",
+      "Daily check-ins approved",
+      "10 check-ins, each approved by the referee. First one shown",
+      "dff6f31a97a780d69d0b332c82bb9d5b1c74fb76efc4e9a4cab78224a75f58f7",
     ),
     tx(
-      "Mark flaker failed",
-      "Permissionless, anyone can call it once the maths says they can't finish",
-      "f309f9438902c54b366dcef7c17ac1b396f63f44fef7c21fa379544bca6aa812",
+      "One person marked as failed",
+      "They missed too many days to finish",
+      "a175af80f08627bd541a7f26778306dd925d3381231ba96c03aa8b7772554e35",
     ),
     tx(
-      "Settle, finishers paid",
-      "3 finishers split 80 XLM, dust to charity, contract emptied",
-      "b192c7a9578bf0fa82cc22ecd98b79dd6f9118fbc0dcbcd42e18d369cc63224a",
+      "Winners paid",
+      "Three winners shared the 80 XLM pot automatically",
+      "fdf2348f0a3c66c0d6fa592e56df70d27840ab3c4df8a8aa92fc3e8097f2d443",
     ),
   ] as ProofTx[],
 };

@@ -26,6 +26,8 @@ import {
   Keypair,
   Networks,
   Operation,
+  SorobanDataBuilder,
+  Transaction,
   TransactionBuilder,
   nativeToScVal,
   rpc,
@@ -34,8 +36,10 @@ import {
 } from '@stellar/stellar-sdk';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-// NETWORK=testnet (default, hackathon target) or futurenet (interim live proof
-// while testnet rent fees exceed the tx fee cap, see DEPLOYMENT.md).
+// NETWORK=testnet (default, hackathon target) or futurenet (second live proof).
+// On testnet the WASM upload resource fee currently exceeds the uint32 inner
+// tx fee cap, so invoke() wraps such txs in a CAP-66 fee bump (see
+// DEPLOYMENT.md).
 const NET_NAME = (process.env.NETWORK || 'testnet').toLowerCase();
 const NETS = {
   testnet: { rpc: 'https://soroban-testnet.stellar.org', friendbot: 'https://friendbot.stellar.org', passphrase: Networks.TESTNET, explorer: 'testnet' },
@@ -77,6 +81,8 @@ async function fund(kp, label) {
   log(`funded ${label} ${kp.publicKey()}`);
 }
 
+const UINT32_MAX = 4294967295n; // max inner tx fee in stroops (~429.5 XLM)
+
 /** Build, simulate, assemble, sign, send, and wait for a Soroban tx. */
 async function invoke(sourceKp, operation, label) {
   const account = await server.getAccount(sourceKp.publicKey());
@@ -88,8 +94,57 @@ async function invoke(sourceKp, operation, label) {
   if (rpc.Api.isSimulationError(sim)) {
     throw new Error(`${label} simulation failed: ${sim.error}`);
   }
-  const prepared = rpc.assembleTransaction(tx, sim).build();
-  prepared.sign(sourceKp);
+  const minResourceFee = BigInt(sim.minResourceFee);
+  let prepared;
+  if (minResourceFee + BigInt(BASE_FEE) <= UINT32_MAX) {
+    prepared = rpc.assembleTransaction(tx, sim).build();
+    prepared.sign(sourceKp);
+  } else {
+    // CAP-66 (protocol 23+): a fee-bump transaction may pay a Soroban
+    // resource fee above the uint32 inner-fee cap. The inner tx fee stays
+    // nominal, sorobanData.resourceFee (int64) carries the full amount, and
+    // the outer fee-bump fee (int64) covers resourceFee + inclusion. This is
+    // how the WASM upload lands on testnet while state rent quotes thousands
+    // of XLM (see DEPLOYMENT.md). The JS SDK builder refuses to build a tx
+    // whose total fee exceeds uint32, so assemble with a zeroed resource fee
+    // and patch the real value into the envelope XDR before signing.
+    // A 10% buffer covers rent drift between simulation and inclusion; the
+    // unused refundable (rent) portion is refunded by the network.
+    const resourceFee = (minResourceFee * 110n) / 100n;
+    log(
+      `${label}: minResourceFee ${minResourceFee} stroops (${Number(minResourceFee) / 1e7} XLM) ` +
+        `exceeds uint32 cap, wrapping in fee-bump tx (resourceFee with 10% buffer: ${resourceFee})`,
+    );
+    const zeroedData = new SorobanDataBuilder(sim.transactionData.build()).setResourceFee(0);
+    const builder = TransactionBuilder.cloneFrom(tx, {
+      fee: BASE_FEE,
+      sorobanData: zeroedData.build(),
+      networkPassphrase: NETWORK,
+    });
+    if (tx.operations[0].type === 'invokeContractFunction') {
+      const invokeOp = tx.operations[0];
+      builder.clearOperations();
+      builder.addOperation(
+        Operation.invokeContractFunction({
+          source: invokeOp.source,
+          func: invokeOp.func,
+          auth: invokeOp.auth?.length > 0 ? invokeOp.auth : sim.result.auth,
+        }),
+      );
+    }
+    const inner = builder.build();
+    const envelope = inner.toEnvelope();
+    envelope.value.tx.ext.value.resourceFee = resourceFee;
+    const patchedInner = new Transaction(envelope, NETWORK);
+    patchedInner.sign(sourceKp);
+    prepared = TransactionBuilder.buildFeeBumpTransaction(
+      sourceKp.publicKey(),
+      BASE_FEE,
+      patchedInner,
+      NETWORK,
+    );
+    prepared.sign(sourceKp);
+  }
   const sent = await server.sendTransaction(prepared);
   if (sent.status === 'ERROR') {
     throw new Error(`${label} send failed: ${JSON.stringify(sent.errorResult)}`);

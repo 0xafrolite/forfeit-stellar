@@ -37,7 +37,7 @@ export default function CreatePage() {
     if (goal.trim().length < 10) e.goal = "Describe the goal and what counts as proof (at least 10 characters).";
     const stakeStroops = xlmToStroops(stake);
     if (stakeStroops === null || stakeStroops <= 0n)
-      e.stake = "Stake must be a positive XLM amount, up to 7 decimal places.";
+      e.stake = "Enter an amount above zero, like 20.";
     const dur = Number(duration);
     if (!Number.isInteger(dur) || dur < 1 || dur > 90)
       e.duration = "Duration must be a whole number of days, 1-90.";
@@ -49,11 +49,11 @@ export default function CreatePage() {
     if (refereeName.trim().length < 2)
       e.refereeName = "Name the referee, participants see who judges them before joining.";
     if (refereeAddress.trim() && !isStellarAddress(refereeAddress))
-      e.refereeAddress = "That doesn't look like a Stellar address (starts with G, 56 characters). Leave blank in demo mode.";
+      e.refereeAddress = "That does not look like a valid wallet address. It starts with G and has 56 characters. You can also leave it blank.";
     if (charityName.trim().length < 2)
-      e.charityName = "Name a charity, it receives forfeits in charity mode, dust, and the pot if nobody finishes.";
+      e.charityName = "Name a charity. It gets the money if people fail, or the whole pot if nobody finishes.";
     if (charityAddress.trim() && !isStellarAddress(charityAddress))
-      e.charityAddress = "That doesn't look like a Stellar address (starts with G, 56 characters). Leave blank in demo mode.";
+      e.charityAddress = "That does not look like a valid wallet address. It starts with G and has 56 characters. You can also leave it blank.";
     return e;
   }
 
@@ -81,7 +81,7 @@ export default function CreatePage() {
       participants: [],
       checkins: [],
       isDemo: false,
-      createdLabel: "Created in demo mode (simulated locally)",
+      createdLabel: "Demo challenge",
     };
     addChallenge(challenge);
     router.push(`/challenge/${challenge.id}`);
@@ -96,15 +96,14 @@ export default function CreatePage() {
 
   return (
     <>
-      <section className="hero" style={{ paddingBottom: "0.5rem" }}>
+      <section className="hero hero-compact">
         <p className="eyebrow">New challenge</p>
-        <h1 style={{ fontSize: "clamp(2.2rem, 6vw, 3.6rem)" }}>
-          Set the goal. <span className="accent">Stake the pot.</span>
+        <h1>
+          Set the goal. <span className="accent">Put money on it.</span>
         </h1>
         <p className="lede">
-          In live mode these terms are locked into the Soroban escrow contract
-          at creation. Here they&apos;re saved in your browser so you can run
-          the whole loop in demo mode.
+          Win your challenge, get your money back. Lose, and it goes to the
+          other participants or the charity pool. Set your rules below.
         </p>
       </section>
 
@@ -226,7 +225,7 @@ export default function CreatePage() {
 
           <div className="field">
             <label htmlFor="refereeAddress">
-              Referee Stellar address <span className="hint">(optional in demo mode)</span>
+              Referee wallet address <span className="hint">(optional)</span>
             </label>
             <input
               id="refereeAddress"
@@ -240,8 +239,8 @@ export default function CreatePage() {
           </div>
 
           <div className="field full">
-            <span id="mode-label" style={{ fontWeight: 800 }}>
-              Settlement mode
+            <span id="mode-label" className="field-label">
+              Where does the money go?
             </span>
             <div className="radio-row" role="radiogroup" aria-labelledby="mode-label">
               <label className="radio-card">
@@ -252,10 +251,10 @@ export default function CreatePage() {
                   checked={mode === "split"}
                   onChange={() => setMode("split")}
                 />
-                <strong>Split the pot</strong>
+                <strong>Winners split the pot</strong>
                 <span className="radio-desc">
-                  Finishers split everything, including forfeited stakes.
-                  Flake, and you fund your friends.
+                  Everyone who finishes shares the whole pot, including money
+                  from people who failed.
                 </span>
               </label>
               <label className="radio-card">
@@ -266,10 +265,10 @@ export default function CreatePage() {
                   checked={mode === "charity"}
                   onChange={() => setMode("charity")}
                 />
-                <strong>Forfeits to charity</strong>
+                <strong>Losers pay charity</strong>
                 <span className="radio-desc">
-                  Finishers get their stake back; forfeited stakes go to the
-                  charity below.
+                  Winners get their money back. Money from people who failed
+                  goes to the charity below.
                 </span>
               </label>
             </div>
@@ -278,7 +277,7 @@ export default function CreatePage() {
           <div className="field">
             <label htmlFor="charityName">
               Charity name{" "}
-              <span className="hint">- also receives dust &amp; the pot if nobody finishes</span>
+              <span className="hint">- gets the pot if nobody finishes</span>
             </label>
             <input
               id="charityName"
@@ -293,7 +292,7 @@ export default function CreatePage() {
 
           <div className="field">
             <label htmlFor="charityAddress">
-              Charity Stellar address <span className="hint">(optional in demo mode)</span>
+              Charity wallet address <span className="hint">(optional)</span>
             </label>
             <input
               id="charityAddress"
@@ -309,17 +308,17 @@ export default function CreatePage() {
 
         <div className="form-actions">
           <button type="submit" className="btn btn-primary">
-            Create challenge (demo mode)
+            Create challenge
           </button>
-          <span className="hint" style={{ color: "var(--muted)" }}>
-            No real funds move.{" "}
+          <span className="hint">
+            This is a demo, so no real money moves.{" "}
             {(() => {
               const st = xlmToStroops(stake);
               return st !== null && st > 0n
-                ? `4 friends staking = ${formatXlmExact(st * 4n)} XLM pot. `
+                ? `If 4 friends join, the pot is ${formatXlmExact(st * 4n)} XLM. `
                 : "";
             })()}
-            You&apos;ll land on the challenge page, ready to join and check in.
+            Next, you will see your challenge page, ready to join and check in.
           </span>
         </div>
       </form>

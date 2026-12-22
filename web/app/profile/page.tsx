@@ -68,15 +68,14 @@ export default function ProfilePage() {
 
   return (
     <>
-      <section className="hero" style={{ paddingBottom: "0.5rem" }}>
+      <section className="hero hero-compact">
         <p className="eyebrow">Reputation</p>
-        <h1 style={{ fontSize: "clamp(2.2rem, 6vw, 3.6rem)" }}>
+        <h1>
           I do <span className="accent">what I say.</span>
         </h1>
         <p className="lede">
-          Every stake, streak and flake on the record. In live mode this
-          history lives on-chain where nobody can edit it, here it&apos;s
-          aggregated from the demo challenges in your browser.
+          Every challenge, streak and failure on the record. Finish your
+          challenges and your reputation grows.
         </p>
       </section>
 
@@ -90,11 +89,11 @@ export default function ProfilePage() {
         <section className="panel">
           <h2>No record yet</h2>
           <p className="panel-lede">
-            Nobody has staked in this browser yet. Run the demo challenge and
-            the first reputations will land here.
+            No challenges yet. Try the demo challenge and the first
+            reputations will land here.
           </p>
           <Link href="/challenge/demo-6am-club" className="btn btn-primary">
-            Open the demo challenge
+            Try the demo challenge
           </Link>
         </section>
       ) : (
@@ -164,7 +163,7 @@ export default function ProfilePage() {
         <p className="section-lede">
           Want your name on this board for the right reasons?{" "}
           <Link href="/create">Create a challenge</Link> or{" "}
-          <Link href="/challenge/demo-6am-club">finish the demo first</Link>.
+          <Link href="/challenge/demo-6am-club">try the demo first</Link>.
         </p>
       </section>
     </>

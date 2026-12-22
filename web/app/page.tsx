@@ -15,38 +15,38 @@ export default function HomePage() {
     <>
       <section className="hero hero-grid">
         <div>
-          <p className="eyebrow">Social accountability, staked on Stellar</p>
+          <p className="eyebrow">Put money on your goal</p>
           <h1>
-            Put money where <span className="accent">your mouth is.</span>
+            Beat yourself <span className="accent">to a challenge.</span>
           </h1>
           <p className="lede">
-            Stake XLM on a goal with your friends, 6am club, gym every day,
-            post daily. Check in with proof, a referee confirms it, and the
-            finishers split the pot. Flake, and you fund the pot.
+            Win your challenge, get your money back. Lose, and it goes to the
+            other participants or the charity pool. Pick a challenge, put
+            money in with friends, check in every day with proof, and finish
+            to get paid.
           </p>
           <div className="hero-ctas">
             <Link href="/challenge/demo-6am-club?tour=1" className="btn btn-primary">
-              ▶ 2-minute judge tour
+              ▶ Try the demo
             </Link>
             <Link href="/create" className="btn btn-secondary">
               Create a challenge
             </Link>
           </div>
           <p className="hero-note">
-            No wallet, no real funds in the demo. The contract behind it has
-            already run the full loop live on-chain -{" "}
-            <a href="#proof">see the proof ↓</a>
+            Try it free with the demo challenge. No wallet and no real money
+            needed.
           </p>
         </div>
 
-        <div className="hero-pot card" aria-label="Demo pot preview: 80 XLM, day 6 of 7">
+        <div className="hero-pot card" aria-label="Example challenge: 80 XLM pot, day 6 of 7">
           <div className="hero-pot-head">
-            <span className="pill pill-live">● Day 6 of 7 · demo</span>
-            <span className="pill">Split mode</span>
+            <span className="pill pill-live">● Day 6 of 7</span>
+            <span className="pill">Winners split the pot</span>
           </div>
           <h2 className="hero-pot-title">Wake up at 6am for 7 days</h2>
           <div className="hero-pot-amount">
-            <span className="stat-label">Pot in escrow</span>
+            <span className="stat-label">Total pot</span>
             <div className="pot-figure">
               80.00 <span className="unit">XLM</span>
             </div>
@@ -54,7 +54,7 @@ export default function HomePage() {
               <span style={{ width: "75%" }} />
             </div>
             <p className="pot-caption">
-              4 friends × 20 XLM · finishers split ≈26.67 XLM each
+              4 friends put in 20 XLM each. Winners get about 26.67 XLM each.
             </p>
           </div>
           <ul className="hero-crew">
@@ -67,16 +67,16 @@ export default function HomePage() {
             ))}
           </ul>
           <Link href="/challenge/demo-6am-club?tour=1" className="btn btn-primary hero-pot-cta">
-            Judge the pending proof →
+            See the challenge →
           </Link>
         </div>
       </section>
 
       <section className="section" aria-labelledby="demo-heading">
-        <h2 id="demo-heading">The demo pot is already cooking</h2>
+        <h2 id="demo-heading">See a challenge in action</h2>
         <p className="section-lede">
-          Four friends, 20 XLM each, seven mornings. No wallet, no real funds -
-          the whole loop runs in your browser so you can poke every button.
+          Four friends each put in 20 XLM to wake up at 6am for 7 days. One
+          already slept in. See what happens to their money.
         </p>
         <ChallengeCards />
       </section>
@@ -84,129 +84,121 @@ export default function HomePage() {
       <section className="section" aria-labelledby="how-heading">
         <h2 id="how-heading">How it works</h2>
         <p className="section-lede">
-          Willpower fails. Notifications get ignored. Losing money to your
-          friends because you hit snooze? That works.
+          It is simple. Your money is on the line, so you show up.
         </p>
         <div className="steps">
           <div className="step">
             <span className="step-num" aria-hidden="true">1</span>
-            <h3>Create &amp; stake</h3>
+            <h3>Pick a challenge and put money in</h3>
             <p>
-              Set the goal, stake, duration and referee. Everyone locks their
-              stake into a Soroban escrow contract on Stellar before day one.
-              Nobody holds the pot, not even the organiser.
+              Choose your goal, how much everyone puts in, and how many days
+              it runs. Everyone pays in before day one. The money is held
+              safely until the challenge ends. Nobody can take it early.
             </p>
           </div>
           <div className="step">
             <span className="step-num" aria-hidden="true">2</span>
-            <h3>Check in with proof</h3>
+            <h3>Check in every day</h3>
             <p>
-              Post proof every day, a photo with the daily code. Only a
-              SHA-256 hash of the proof goes on-chain, so it can&apos;t be
-              backdated or reused.
+              Post proof every day, like a photo or video showing you did it.
+              Miss a day and you are out.
             </p>
           </div>
           <div className="step">
             <span className="step-num" aria-hidden="true">3</span>
-            <h3>Referee calls it</h3>
+            <h3>A referee checks your proof</h3>
             <p>
-              A referee the creator picks, disclosed to everyone before they
-              join, confirms or rejects each check-in. They can judge proof,
-              but they can never touch the funds.
+              The person who creates the challenge picks a referee, and
+              everyone sees who it is before joining. The referee only says
+              yes or no to proof. They can never touch the money.
             </p>
           </div>
           <div className="step">
             <span className="step-num" aria-hidden="true">4</span>
-            <h3>Finishers get paid</h3>
+            <h3>Winners get paid</h3>
             <p>
-              Miss a day and you&apos;re failed; your stake stays in the pot.
-              At the end, anyone can trigger settlement and the contract pays
-              out by the rules agreed at creation.
+              Finish the challenge and you get your money back, plus a share
+              of what the losers put in. Fail, and your money goes to the
+              winners or to charity. You choose which when you create it.
             </p>
           </div>
         </div>
       </section>
 
       <section className="section" aria-labelledby="modes-heading">
-        <h2 id="modes-heading">Two ways to settle</h2>
+        <h2 id="modes-heading">Where does the money go?</h2>
         <p className="section-lede">
-          Picked when the challenge is created, locked in the contract, same
-          for everyone. No renegotiating after someone flakes.
+          You pick one when you create the challenge. The rules are fixed
+          before anyone pays in, so nobody can change them later.
         </p>
         <div className="two-col">
           <div className="card">
-            <span className="mode-tag mode-split">Split mode</span>
-            <h3>Finishers split the pot</h3>
+            <span className="mode-tag mode-split">Option 1</span>
+            <h3>Winners split the pot</h3>
             <p>
-              Forfeited stakes go to the people who showed up. The spicier
-              option, your friends literally profit when you sleep in.
+              Everyone who finishes shares the whole pot, including the money
+              from people who gave up. Your friends profit when you sleep in.
             </p>
             <p className="example">
-              4 friends × 20 XLM = 80 XLM pot. One sleeps in → the three
-              finishers get ≈26.67 XLM each (exactly 26.6666666, with the
-              0.0000002 XLM dust routed to charity so nothing strands in
-              escrow).
+              Example: 4 friends put in 20 XLM each, so the pot is 80 XLM.
+              One person fails. The 3 winners get about 26.67 XLM each.
             </p>
           </div>
           <div className="card">
-            <span className="mode-tag mode-charity">Charity mode</span>
-            <h3>Forfeits go to charity</h3>
+            <span className="mode-tag mode-charity">Option 2</span>
+            <h3>Losers pay charity</h3>
             <p>
-              Finishers get their own stake back; forfeited stakes go to a
-              named charity address. Softer, and great for public or brand
-              challenges. Either way, if nobody finishes, the whole pot goes
-              to charity, the contract never keeps a stroop.
+              Winners get their own money back. The money from people who
+              failed goes to a charity you choose. If nobody finishes, the
+              whole pot goes to charity.
             </p>
             <p className="example">
-              Same 80 XLM pot, one failure → finishers get 20 XLM back each,
-              charity receives the forfeited 20 XLM.
+              Example: same 80 XLM pot, one person fails. The 3 winners get
+              their 20 XLM back each, and charity receives the other 20 XLM.
             </p>
           </div>
         </div>
       </section>
 
       <section className="section" aria-labelledby="stellar-heading">
-        <h2 id="stellar-heading">Why Stellar</h2>
+        <h2 id="stellar-heading">Why it works</h2>
         <p className="section-lede">
-          Small stakes only work if moving money is nearly free and instant.
-          That&apos;s the whole game.
+          Promises are easy to break. Losing money to your friends is not.
         </p>
         <div className="why-list">
           <div className="card">
-            <h3>Tiny stakes, tiny fees</h3>
+            <h3>Small amounts, real pressure</h3>
             <p>
-              A 20 XLM stake with daily check-ins needs fees of fractions of a
-              cent and settlement in seconds. Stellar does both.
+              You do not need to risk much. Even a small amount hurts enough
+              to get you out of bed, into the gym, or posting every day.
             </p>
           </div>
           <div className="card">
-            <h3>Escrow without a custodian</h3>
+            <h3>Nobody holds your money</h3>
             <p>
-              A Soroban contract holds the stakes and enforces the rules
-              exactly as agreed. No admin key, no withdrawal function, no
-              &ldquo;trust me, I&apos;ll pay out Friday&rdquo;.
+              The money is held safely by the app, not by a friend. Payouts
+              follow the rules you agreed at the start. No chasing anyone to
+              pay you back.
             </p>
           </div>
           <div className="card">
-            <h3>Proof you can inspect</h3>
+            <h3>Your record speaks for you</h3>
             <p>
-              Check-in hashes, failures and payouts are public transactions.
-              Your streak becomes a verifiable record: <em>I do what I say.</em>
+              Every challenge you finish builds your reputation. Over time
+              your record shows one thing: <em>I do what I say.</em>
             </p>
           </div>
           <div className="card">
-            <h3>Borderless friend groups</h3>
+            <h3>Play with friends anywhere</h3>
             <p>
-              Friends in different countries join the same pot without card or
-              PayPal friction. The MVP targets testnet XLM once the deploy lands
-              (live proof today is on futurenet); production would stake USDC
-              on Stellar so the amount doesn&apos;t drift.
+              Friends in different countries can join the same challenge and
+              pay in within seconds, powered by the Stellar network.
             </p>
           </div>
         </div>
-        <div className="hero-ctas" style={{ marginTop: "2rem" }}>
+        <div className="hero-ctas u-mt-8">
           <Link href="/challenge/demo-6am-club?tour=1" className="btn btn-primary">
-            See it in action
+            Try the demo
           </Link>
           <Link href="/create" className="btn btn-ghost">
             Start your own challenge

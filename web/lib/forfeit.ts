@@ -154,7 +154,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
       recipient: challenge.charityName || "Charity",
       kind: "charity",
       stroops: pot,
-      note: "Nobody finished, entire pot to charity",
+      note: "Nobody finished, so charity gets the whole pot",
     });
   } else if (challenge.mode === "split") {
     const each = pot / BigInt(finishers.length);
@@ -166,8 +166,8 @@ export function computeSettlement(challenge: Challenge): Settlement {
         stroops: each,
         note:
           finishers.length === 1
-            ? "Sole finisher takes the pot"
-            : `Equal split of the pot across ${finishers.length} finishers`,
+            ? "Only winner, takes the whole pot"
+            : `Shared equally by ${finishers.length} winners`,
       });
     }
     if (dust > 0n) {
@@ -175,7 +175,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
         recipient: challenge.charityName || "Charity",
         kind: "charity",
         stroops: dust,
-        note: "Dust, integer-division remainder, routed to charity",
+        note: "Small leftover amount goes to charity",
       });
     }
   } else {
@@ -185,7 +185,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
         recipient: f.name,
         kind: "finisher",
         stroops: stake,
-        note: "Own stake back",
+        note: "Gets their money back",
       });
     }
     const forfeits = pot - stake * BigInt(finishers.length);
@@ -194,7 +194,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
         recipient: challenge.charityName || "Charity",
         kind: "charity",
         stroops: forfeits,
-        note: "Forfeited stakes to charity",
+        note: "Money from people who failed",
       });
     }
   }
@@ -205,7 +205,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
         recipient: p.name,
         kind: "failed",
         stroops: 0n,
-        note: "Failed, stake forfeited",
+        note: "Failed, money lost",
       });
     }
   }
