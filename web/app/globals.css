@@ -96,6 +96,11 @@ a{color:var(--primary);text-underline-offset:3px}
 .wallet-option-text strong{font-size:var(--text-body)}
 .wallet-option-text span{color:var(--text-2);font-size:var(--text-small);line-height:var(--leading-small)}
 .wallet-option-state{margin-left:auto;color:var(--primary);font-size:var(--text-small);font-weight:var(--weight-bold);white-space:nowrap}
+.wallet-option-skeleton{cursor:default;pointer-events:none}
+.wallet-skeleton-icon{width:40px;height:40px;flex:none;border-radius:50%;background:var(--surface-2)}
+.wallet-skeleton-line{display:block;height:14px;border-radius:var(--radius-sm);background:var(--surface-2)}
+.wallet-skeleton-line-name{width:96px;margin-bottom:6px}
+.wallet-skeleton-line-sub{width:160px;max-width:55vw}
 .wallet-paste{margin-top:var(--s5);border-top:1px solid var(--border);padding-top:var(--s5);display:grid;gap:var(--s3)}
 .wallet-paste p{margin:0;color:var(--text-2)}
 .wallet-paste label{font-weight:var(--weight-bold)}

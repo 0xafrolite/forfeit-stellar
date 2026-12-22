@@ -299,7 +299,13 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   instantly and no approval window ever opened. Correct call is
   kit.fetchAddress(), which asks the selected module and opens
   the approval window. Fixed in connectRow, verified against
-  kit sdk/kit.js source.
+  kit sdk/kit.js source. Modal flicker fixed same evening:
+  extension availability detection (Freighter waits out a 2
+  second timeout when absent) now runs once on page load and
+  Connect pointer-down and is cached, so the modal opens with
+  the final list. If detection is still running it shows
+  skeleton rows at row height, never an optimistic list where
+  LOBSTR vanishes and Freighter greys out seconds later.
 
 ### In progress
 - [ ] Founder real-wallet click-through on iPad, Android and desktop (web wallets: Albedo or xBull, no app install)

@@ -203,9 +203,48 @@ export async function detectAvailability(
       }),
     );
   } catch {
-    // Detection failed: leave rows tappable, errors stay specific.
+    // Detection failed: mark extension rows unavailable so the
+    // modal list is still final and stable, never optimistic.
+    for (const r of targets) out[r.id] = false;
   }
   return out;
+}
+
+// Availability detection is slow by design: when an extension is
+// absent, Freighter isAvailable waits out a 2 second postMessage
+// timeout before answering false. Running it after the modal
+// opened made the founder see LOBSTR vanish and Freighter grey
+// out about 2 seconds in, with the sheet shrinking. So detection
+// runs once, early (page load and Connect pointer-down), and the
+// result is cached for the session. The modal opens with the
+// final list, or with skeleton rows if detection is still
+// running. It never renders an optimistic list that later edits
+// itself.
+let availabilityCache: Record<string, boolean> | null = null;
+let availabilityPromise: Promise<Record<string, boolean>> | null = null;
+
+export function cachedWalletAvailability(): Record<string, boolean> | null {
+  return availabilityCache;
+}
+
+export function preloadWalletAvailability(): Promise<
+  Record<string, boolean>
+> {
+  if (availabilityCache) return Promise.resolve(availabilityCache);
+  if (!availabilityPromise) {
+    availabilityPromise = detectAvailability(walletRows())
+      .then((map) => {
+        availabilityCache = map;
+        return map;
+      })
+      .catch(() => {
+        availabilityPromise = null;
+        const map: Record<string, boolean> = {};
+        availabilityCache = map;
+        return map;
+      });
+  }
+  return availabilityPromise;
 }
 
 // ---------------------------------------------------------------------------

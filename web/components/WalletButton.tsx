@@ -20,11 +20,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  cachedWalletAvailability,
   cancelPendingConnect,
   connectRow,
-  detectAvailability,
   disconnectWallet,
   OPEN_MODAL_EVENT,
+  preloadWalletAvailability,
   preloadWalletKit,
   shortAddress,
   useWallet,
@@ -42,18 +43,40 @@ export default function WalletButton() {
   const [error, setError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [availability, setAvailability] = useState<Record<string, boolean>>({});
+  // Null means detection is still running: the modal shows
+  // skeleton rows, never an optimistic list that edits itself
+  // about 2 seconds later when extension checks time out.
+  const [availability, setAvailability] = useState<Record<
+    string,
+    boolean
+  > | null>(null);
   const [rows, setRows] = useState<WalletRow[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  // Detect wallet availability on page load, cached for the
+  // session, so Connect opens with the final stable list.
+  useEffect(() => {
+    let live = true;
+    void preloadWalletAvailability().then((map) => {
+      if (live) setAvailability(map);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const openModal = useCallback(() => {
     // Warm the kit chunk now so the wallet tap can open its
     // approval popup inside the tap gesture on mobile browsers.
     preloadWalletKit();
     setRows(walletRows());
-    setAvailability({});
+    // Final list immediately when detection already finished on
+    // page load. Otherwise keep null and show skeleton rows
+    // until the cached detection lands, then fill once.
+    setAvailability(cachedWalletAvailability());
+    void preloadWalletAvailability().then((map) => setAvailability(map));
     setError("");
     setBusyId("");
     setOpen(true);
@@ -68,19 +91,6 @@ export default function WalletButton() {
     window.addEventListener(OPEN_MODAL_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_MODAL_EVENT, onOpen);
   }, [openModal, wallet]);
-
-  // Mark Freighter Not installed when absent, hide injected-only
-  // rows (LOBSTR signer) that cannot answer on this device.
-  useEffect(() => {
-    if (!open || rows.length === 0) return;
-    let live = true;
-    void detectAvailability(rows).then((map) => {
-      if (live) setAvailability(map);
-    });
-    return () => {
-      live = false;
-    };
-  }, [open, rows]);
 
   const closeModal = useCallback(() => {
     setOpen(false);
@@ -149,9 +159,18 @@ export default function WalletButton() {
     }
   }
 
-  const visibleRows = rows.filter(
-    (row) => !(row.injectedOnly && availability[row.id] === false),
-  );
+  const detecting = availability === null;
+  const visibleRows = detecting
+    ? []
+    : rows.filter(
+        (row) => !(row.injectedOnly && availability[row.id] === false),
+      );
+  // Skeleton count matches the always-listed rows (Albedo, xBull,
+  // Freighter, plus Hana when injected, which is known
+  // synchronously), so sheet height does not jump when the real
+  // list fills in. LOBSTR only ever appears when present; it
+  // never flashes in and vanishes.
+  const skeletonCount = rows.filter((row) => !row.injectedOnly || row.id === "hana").length;
 
   return (
     <div className="wallet" ref={rootRef}>
@@ -202,7 +221,10 @@ export default function WalletButton() {
         <button
           type="button"
           className="btn btn-primary wallet-connect-btn"
-          onPointerDown={preloadWalletKit}
+          onPointerDown={() => {
+            preloadWalletKit();
+            void preloadWalletAvailability();
+          }}
           onClick={openModal}
         >
           Connect wallet
@@ -236,10 +258,26 @@ export default function WalletButton() {
               <p className="wallet-modal-note">
                 Stellar testnet. Test money, no real value.
               </p>
-              <ul className="wallet-list">
+              <ul
+                className="wallet-list"
+                aria-busy={detecting}
+                aria-label={detecting ? "Checking wallets" : undefined}
+              >
+                {detecting &&
+                  Array.from({ length: skeletonCount }, (_, i) => (
+                    <li key={`skeleton-${i}`} aria-hidden="true">
+                      <div className="wallet-option wallet-option-skeleton">
+                        <span className="wallet-skeleton-icon" />
+                        <span className="wallet-option-text">
+                          <span className="wallet-skeleton-line wallet-skeleton-line-name" />
+                          <span className="wallet-skeleton-line wallet-skeleton-line-sub" />
+                        </span>
+                      </div>
+                    </li>
+                  ))}
                 {visibleRows.map((row) => {
                   const notInstalled =
-                    row.extension && availability[row.id] === false;
+                    row.extension && availability?.[row.id] === false;
                   return (
                     <li key={row.id}>
                       <button
