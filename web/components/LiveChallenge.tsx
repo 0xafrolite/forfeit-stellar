@@ -26,6 +26,7 @@ import {
   cancelLive,
   claimLive,
   confirmLiveCheckin,
+  disputeLiveCheckin,
   explorerAccount,
   explorerContract,
   explorerTx,
@@ -60,11 +61,18 @@ import {
 import { formatExact } from "../lib/time";
 import {
   ensureProofToken,
+  fetchDailyCode,
   fetchProofImageUrl,
   fetchProofMeta,
+  fetchProofSettings,
+  hasCachedProofToken,
+  flagProof,
   normalizeProofPhoto,
+  resolveProofFlags,
   uploadProofPhoto,
+  type FlagReasonClient,
   type ProofMetaClient,
+  type ProofSettingsClient,
 } from "../lib/proofClient";
 
 type Stage = "" | "simulating" | "signing" | "submitting" | "confirming";
@@ -157,8 +165,14 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   const [proofLoadErrors, setProofLoadErrors] = useState<Record<string, string>>({});
   const [proofViewStarted, setProofViewStarted] = useState(false);
   const [proofKind, setProofKind] = useState("");
+  const [dailyCode, setDailyCode] = useState("");
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [proofSettings, setProofSettings] = useState<ProofSettingsClient | null>(null);
+  const [flagReasons, setFlagReasons] = useState<Record<string, FlagReasonClient>>({});
+  const [flagBusy, setFlagBusy] = useState("");
   const [lightbox, setLightbox] = useState<{ url: string; kind: string } | null>(null);
   const proofImagesRef = useRef<Record<string, string>>({});
+  const autoProofTried = useRef(false);
   const previewRef = useRef("");
   const pageRef = useRef(1);
   const loadedPageRef = useRef(1);
@@ -169,6 +183,18 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   // over them is client-side, 10 at a time.
   const queueList = usePagedList(queueRows, (row) => [
     row.participant.address,
+  ]);
+  const feedRows = useMemo(
+    () =>
+      Object.values(proofMeta).sort(
+        (a, b) => b.submittedAt - a.submittedAt || b.period - a.period,
+      ),
+    [proofMeta],
+  );
+  const feedList = usePagedList(feedRows, (row) => [
+    row.participant,
+    row.description,
+    String(row.period + 1),
   ]);
 
   useEffect(() => {
@@ -258,7 +284,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
         for (const person of waiting) {
           for (let period = 0; period < data.numPeriods; period++) {
             const checkin = found[`${person.address}:${period}`];
-            if (checkin?.status === "pending") {
+            if (checkin?.status === "pending" || checkin?.status === "disputed") {
               rows.push({ participant: person, period, checkin });
             }
           }
@@ -484,7 +510,11 @@ export default function LiveChallenge({ idText }: { idText: string }) {
     setProofViewError("");
     setProofViewStarted(true);
     try {
-      const meta = await fetchProofMeta(wallet, id);
+      const [meta, settings] = await Promise.all([
+        fetchProofMeta(wallet, id),
+        fetchProofSettings(wallet, id).catch(() => null),
+      ]);
+      if (settings) setProofSettings(settings);
       const byKey: Record<string, ProofMetaClient> = {};
       for (const entry of meta) byKey[`${entry.participant}:${entry.period}`] = entry;
       setProofMeta(byKey);
@@ -497,6 +527,12 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       for (const row of queueList.pageItems) {
         wanted.set(`${row.participant.address}:${row.period}`, {
           participant: row.participant.address,
+          period: row.period,
+        });
+      }
+      for (const row of feedList.pageItems) {
+        wanted.set(`${row.participant}:${row.period}`, {
+          participant: row.participant,
           period: row.period,
         });
       }
@@ -558,9 +594,10 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   // After Show proof has been tapped once, paging the queue loads
   // that page previews automatically. No second wallet signature:
   // the proof token is cached for 30 minutes.
-  const queuePageKey = queueList.pageItems
-    .map((row) => `${row.participant.address}:${row.period}`)
-    .join(",");
+  const queuePageKey = [
+    ...queueList.pageItems.map((row) => `${row.participant.address}:${row.period}`),
+    ...feedList.pageItems.map((row) => `${row.participant}:${row.period}`),
+  ].join(",");
   useEffect(() => {
     if (!proofViewStarted || proofViewBusy || !wallet) return;
     const missing = queuePageKey
@@ -570,6 +607,107 @@ export default function LiveChallenge({ idText }: { idText: string }) {
     // loadProofPhotos reads current state; queuePageKey is the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queuePageKey, proofViewStarted]);
+
+  const feedPageKey = feedList.pageItems
+    .map((row) => `${row.participant}:${row.period}`)
+    .join(",");
+  useEffect(() => {
+    if (!proofViewStarted || id === null) return;
+    const missing = feedList.pageItems.filter(
+      (row) => checkins[`${row.participant}:${row.period}`] === undefined,
+    );
+    if (missing.length === 0) return;
+    let cancelled = false;
+    void Promise.all(
+      missing.map(async (row) => {
+        try {
+          return [`${row.participant}:${row.period}`, await fetchCheckin(id, row.participant, row.period)] as const;
+        } catch {
+          return [`${row.participant}:${row.period}`, null] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (!cancelled) setCheckins((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feedPageKey, proofViewStarted, id]);
+
+  async function onShowDailyCode() {
+    if (!wallet || id === null || currentPeriod < 0 || codeBusy) return;
+    setCodeBusy(true);
+    setProofError("");
+    try {
+      const [code, settings] = await Promise.all([
+        fetchDailyCode(wallet, id, currentPeriod),
+        fetchProofSettings(wallet, id).catch(() => null),
+      ]);
+      setDailyCode(code);
+      if (settings) setProofSettings(settings);
+    } catch (err) {
+      setProofError(err instanceof Error ? err.message : "Could not load the daily code.");
+    } finally {
+      setCodeBusy(false);
+    }
+  }
+
+  async function onFlagProof(meta: ProofMetaClient) {
+    if (!wallet || id === null || flagBusy) return;
+    const key = `${meta.participant}:${meta.period}`;
+    const reason = flagReasons[key] ?? "fake";
+    setFlagBusy(key);
+    setActionError("");
+    try {
+      const status = checkins[key]?.status;
+      if (status === "confirmed") {
+        const sent = await runAction(
+          "Proof flagged",
+          (hooks) => disputeLiveCheckin(id, wallet.address, meta.participant, meta.period, hooks),
+          "Flag recorded on-chain. If enough players flag it, the referee must review it again.",
+        );
+        if (!sent) return;
+      }
+      const result = await flagProof(wallet, id, meta.participant, meta.period, reason);
+      setMessage(
+        result.disputed
+          ? `That proof is now disputed (${result.flagCount} flags). The referee must review it again before payout.`
+          : `Flag recorded (${result.flagCount} of ${result.threshold} needed to dispute).`,
+      );
+      await loadProofPhotos([]);
+      await refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not flag that proof.");
+    } finally {
+      setFlagBusy("");
+    }
+  }
+
+  function checkBadges(meta?: ProofMetaClient) {
+    if (!meta) return null;
+    const checks = meta.checks;
+    return (
+      <span className="proof-badges">
+        {checks ? (
+          <>
+            <span className={`pill proof-badge ${checks.codeStatus === "found" ? "ok" : "warn"}`}>
+              {checks.codeStatus === "found" ? "Code found" : checks.codeStatus === "not_found" ? "Code not found" : "Code unsure"}
+            </span>
+            <span className={`pill proof-badge ${checks.onTime ? "ok" : "warn"}`}>
+              {checks.onTime ? "On time" : "Late upload"}
+            </span>
+            {checks.duplicate && <span className="pill proof-badge warn">Duplicate warning</span>}
+          </>
+        ) : (
+          <span className="pill proof-badge">No auto-checks</span>
+        )}
+        {(meta.flagCount ?? 0) > 0 && (
+          <span className="pill proof-badge warn">
+            {meta.flagCount} flag{meta.flagCount === 1 ? "" : "s"}{meta.disputed ? " - disputed" : ""}
+          </span>
+        )}
+      </span>
+    );
+  }
 
   async function onConnect() {
     if (connecting) return;
@@ -613,6 +751,18 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       return;
     }
     const check = await checkProofFile(file);
+    if (check.ok && proofSettings && proofSettings.proofType !== "either") {
+      const isVideo = isVideoKind(check.kind ?? "");
+      if ((proofSettings.proofType === "video") !== isVideo) {
+        setProofFile(null);
+        setProofError(
+          proofSettings.proofType === "video"
+            ? "This challenge takes video proof only. Upload a video."
+            : "This challenge takes photo proof only. Upload a photo.",
+        );
+        return;
+      }
+    }
     if (!check.ok) {
       setProofFile(null);
       setProofError(check.error ?? "Pick a photo.");
@@ -758,6 +908,15 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   const claimNotes = txNotes.filter((note) => note.label.startsWith("Claim"));
   const lowBalance =
     wallet !== null && balance !== null && balance < c.stakeStroops + 10_000_000n;
+  useEffect(() => {
+    if (autoProofTried.current || proofViewStarted || !wallet) return;
+    if (!(isReferee || myEntry || isCreator)) return;
+    if (!hasCachedProofToken(wallet.address)) return;
+    autoProofTried.current = true;
+    void loadProofPhotos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallet, isReferee, myEntry, isCreator, proofViewStarted]);
+
   const busy = busyAction !== "";
 
   const statusCopy =
@@ -1188,10 +1347,9 @@ export default function LiveChallenge({ idText }: { idText: string }) {
             Check in: {c.periodSecs === 86400 ? "day" : "period"} {currentPeriod + 1}
           </h2>
           <p className="panel-lede">
-            Post proof that you did it. Your photo is stored privately for
-            your referee and group to see, and only a fingerprint of it
-            goes on the network, so it cannot be swapped later. It deletes
-            24 hours after the challenge ends.
+            Post proof that you did it, with today code visible in it.
+            Everyone in the challenge group can see proof, so fake proof
+            gets flagged fast. It deletes 24 hours after the challenge ends.
           </p>
           {!wallet ? (
             <button type="button" className="btn btn-primary" onClick={onConnect}>
@@ -1277,6 +1435,8 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                 </button>
               )}
             </>
+          ) : myCheckinNow && myCheckinNow.status === "disputed" ? (
+            <p className="notice">Your proof was flagged by the group and is disputed. The referee must review it again.</p>
           ) : myCheckinNow && myCheckinNow.status === "confirmed" ? (
             <p className="notice">Approved for this period. See you next period.</p>
           ) : (
@@ -1343,6 +1503,24 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                   send new proof now.
                 </p>
               )}
+              <div className="daily-code-card">
+                <div>
+                  <strong>Today code: {dailyCode || "tap to reveal"}</strong>
+                  <p className="hint">
+                    Write it on paper or show it on a screen in your photo
+                    or video. The system reads the code from your proof.
+                    No code means the referee checks it closely.
+                    {proofSettings
+                      ? ` Proof type: ${proofSettings.proofType === "either" ? "photo or video" : proofSettings.proofType + " only"}.`
+                      : ""}
+                  </p>
+                </div>
+                {!dailyCode && (
+                  <button type="button" className="btn btn-ghost btn-small" disabled={codeBusy} onClick={() => void onShowDailyCode()}>
+                    {codeBusy ? "Loading..." : "Show code"}
+                  </button>
+                )}
+              </div>
               <div className="field">
                 <label htmlFor="live-proof-photo">
                   Proof photo or video <span className="hint">- photo up to 5MB, video up to 20MB</span>
@@ -1500,7 +1678,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                         </button>
                       ) : (
                         <div className="proof-square proof-placeholder" aria-hidden="true">
-                          {proofViewBusy && proofViewStarted ? "Loading" : "Proof"}
+                          {proofViewBusy && proofViewStarted ? "Loading" : proofViewStarted ? "No file" : "Tap Show proof"}
                         </div>
                       )}
                       <div className="proof-review-main">
@@ -1514,16 +1692,23 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                         {meta?.description && (
                           <p className="proof-review-desc">{meta.description}</p>
                         )}
+                        {checkBadges(meta)}
+                        {row.checkin.status === "disputed" && (
+                          <p className="proof-review-meta">
+                            Disputed by {row.checkin.disputeFlags} flags. Review it again: uphold or overturn.
+                          </p>
+                        )}
                         <p className="proof-review-meta">
                           {meta
                             ? `Sent ${formatExact(new Date(meta.submittedAt * 1000))}`
                             : proofViewStarted
                               ? "No file stored for this check-in."
-                              : "Tap Show proof to load previews."}
+                              : "Tap Show proof above. One wallet signature loads previews."}
                         </p>
                         <details className="proof-fingerprint">
-                          <summary>Fingerprint</summary>
-                          <span className="hash">{row.checkin.proofHashHex}</span>
+                          <summary>Fingerprint {row.checkin.proofHashHex.slice(0, 8)}...</summary>
+                          <span className="hash">{row.checkin.proofHashHex.slice(0, 16)}...{row.checkin.proofHashHex.slice(-8)}</span>
+                          <button type="button" className="proof-retry" onClick={() => void navigator.clipboard?.writeText(row.checkin.proofHashHex)}>Copy</button>
                         </details>
                         {loadError && (
                           <p className="proof-load-error" role="alert">
@@ -1547,28 +1732,34 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                             className="btn btn-confirm btn-small"
                             disabled={busy}
                             onClick={() =>
-                              void runAction(
+                              void (async () => {
+                                const ok = await runAction(
                                 "Proof approved",
                                 (hooks) => confirmLiveCheckin(id, wallet.address, row.participant.address, row.period, hooks),
                                 `Approved ${shortAddress(row.participant.address)} for period ${row.period + 1}.`,
-                              )
+                                );
+                                if (ok && wallet) await resolveProofFlags(wallet, id, row.participant.address, row.period).catch(() => undefined);
+                              })()
                             }
                           >
-                            Approve ✓
+                            {row.checkin.status === "disputed" ? "Uphold ✓" : "Approve ✓"}
                           </button>
                           <button
                             type="button"
                             className="btn btn-danger btn-small"
                             disabled={busy}
                             onClick={() =>
-                              void runAction(
+                              void (async () => {
+                                const ok = await runAction(
                                 "Proof rejected",
                                 (hooks) => rejectLiveCheckin(id, wallet.address, row.participant.address, row.period, hooks),
                                 `Rejected ${shortAddress(row.participant.address)} for period ${row.period + 1}. They can resubmit in the same period.`,
-                              )
+                                );
+                                if (ok && wallet) await resolveProofFlags(wallet, id, row.participant.address, row.period).catch(() => undefined);
+                              })()
                             }
                           >
-                            Reject ✕
+                            {row.checkin.status === "disputed" ? "Overturn ✕" : "Reject ✕"}
                           </button>
                         </div>
                       )}
@@ -1577,6 +1768,105 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                 })}
               </div>
             )}
+          </>
+        )}
+      </section>
+
+
+      <section className="panel proof-feed-panel" aria-labelledby="live-proof-feed-heading">
+        <div className="proof-review-head">
+          <h2 id="live-proof-feed-heading">Group proof</h2>
+          <span className="pill">{feedRows.length} posted</span>
+        </div>
+        <p className="panel-lede proof-review-lede">
+          Everyone in this challenge can see everyone proof. Flag fake,
+          reused or wrong proof. Enough flags and the referee must review
+          it again, even if it was accepted. Proof deletes 24 hours after
+          the challenge ends.
+        </p>
+        {!proofViewStarted ? (
+          wallet && (isReferee || myEntry || isCreator) ? (
+            <button type="button" className="btn btn-primary btn-small" disabled={proofViewBusy} onClick={() => void loadProofPhotos()}>
+              {proofViewBusy ? "Loading proof..." : "Show group proof"}
+            </button>
+          ) : (
+            <p className="notice">Connect a wallet in this challenge to see group proof.</p>
+          )
+        ) : feedRows.length === 0 ? (
+          <p className="notice">No stored proof yet. New check-ins will show here.</p>
+        ) : (
+          <>
+            <ListControls
+              idPrefix="live-proof-feed"
+              label="proof items"
+              labelSingular="proof item"
+              query={feedList.query}
+              onQueryChange={feedList.setQuery}
+              page={feedList.page}
+              totalPages={feedList.totalPages}
+              onPageChange={feedList.setPage}
+              total={feedList.total}
+              unfilteredTotal={feedList.unfilteredTotal}
+              from={feedList.from}
+              to={feedList.to}
+              searchLabel="Search group proof"
+              searchPlaceholder="Search by wallet or description"
+            />
+            <div className="proof-queue">
+              {feedList.pageItems.map((meta) => {
+                const key = `${meta.participant}:${meta.period}`;
+                const imageUrl = proofImages[key];
+                const status = checkins[key]?.status;
+                return (
+                  <article key={key} className="pending-item proof-review-card">
+                    {imageUrl ? (
+                      <button type="button" className="proof-square proof-square-btn" aria-label={`Open proof from ${shortAddress(meta.participant)}`} onClick={() => setLightbox({ url: imageUrl, kind: meta.kind })}>
+                        {isVideoKind(meta.kind) ? (
+                          <>
+                            <video src={imageUrl} className="proof-thumb" muted playsInline preload="metadata" />
+                            <span className="proof-play" aria-hidden="true">▶</span>
+                          </>
+                        ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={imageUrl} alt={`Proof from ${shortAddress(meta.participant)}`} className="proof-thumb" />
+                        )}
+                      </button>
+                    ) : (
+                      <div className="proof-square proof-placeholder" aria-hidden="true">{proofViewBusy ? "Loading" : "No preview"}</div>
+                    )}
+                    <div className="proof-review-main">
+                      <strong className="pending-who">
+                        <Avatar name={meta.participant.slice(1, 3)} size="sm" />
+                        <span>{shortAddress(meta.participant)}</span>
+                        <span className="proof-review-day">{c.periodSecs === 86400 ? "Day" : "Period"} {meta.period + 1}</span>
+                        {status && <span className="pill proof-badge">{status}</span>}
+                      </strong>
+                      {meta.description && <p className="proof-review-desc">{meta.description}</p>}
+                      {checkBadges(meta)}
+                      <p className="proof-review-meta">Sent {formatExact(new Date(meta.submittedAt * 1000))}</p>
+                      {proofLoadErrors[key] && <p className="proof-load-error" role="alert">{proofLoadErrors[key]}</p>}
+                    </div>
+                    {myEntry && me !== meta.participant && status !== "rejected" && (
+                      <div className="proof-flag-controls">
+                        <select
+                          aria-label="Flag reason"
+                          value={flagReasons[key] ?? "fake"}
+                          onChange={(e) => setFlagReasons((prev) => ({ ...prev, [key]: e.target.value as FlagReasonClient }))}
+                        >
+                          <option value="fake">Fake proof</option>
+                          <option value="reused">Reused proof</option>
+                          <option value="wrong">Wrong challenge</option>
+                          <option value="code_missing">Code missing</option>
+                        </select>
+                        <button type="button" className="btn btn-ghost btn-small" disabled={flagBusy === key || busy} onClick={() => void onFlagProof(meta)}>
+                          {flagBusy === key ? "Flagging..." : "Flag"}
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
           </>
         )}
       </section>
