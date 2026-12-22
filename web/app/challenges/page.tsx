@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ChallengeCard } from "../../components/ChallengeCards";
+import LiveChallengeList from "../../components/LiveChallengeList";
 import { useChallenges } from "../../lib/store";
 import type { ChallengeGroup } from "../../lib/time";
 import { groupOf } from "../../lib/time";
@@ -83,9 +84,9 @@ export default function ChallengesPage() {
       <section className="panel" aria-labelledby="live-lookup-heading">
         <h2 id="live-lookup-heading">Got a live invite?</h2>
         <p className="panel-lede">
-          Live challenges run on Stellar testnet with test money only.
-          Paste the invite link or the challenge number to open it. The
-          list below is the free demo.
+          Live challenges run on Stellar testnet with test money only
+          and are listed below, newest first. Got an invite instead?
+          Paste the link or the challenge number to open it directly.
         </p>
         <form className="inline-form" onSubmit={onLookup} noValidate>
           <div className="field">
@@ -112,6 +113,8 @@ export default function ChallengesPage() {
           </p>
         )}
       </section>
+
+      <LiveChallengeList />
 
       <h2 className="u-mt-8">Demo challenges</h2>
       <p className="hint">

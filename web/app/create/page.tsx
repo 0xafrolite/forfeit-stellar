@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Challenge, SettlementMode } from "../../lib/forfeit";
 import { formatXlmExact, xlmToStroops } from "../../lib/forfeit";
+import { LIVE_CREATED_KEY } from "../../components/LiveChallengeList";
 import { createLiveChallenge, explorerTx, LiveError } from "../../lib/live";
 import { useChallenges } from "../../lib/store";
 import {
@@ -198,6 +199,45 @@ export default function CreatePage() {
         return;
       }
       setCreated({ id: result.id.toString(), hash: result.hash });
+      // Remember it in this browser so the Challenges page shows it
+      // at the top under Latest straight away, even before the
+      // cached chain list catches up. The list dedupes by number.
+      try {
+        const startTime = Math.floor(new Date(startAt).getTime() / 1000);
+        const entry = {
+          id: result.id.toString(),
+          title: cleanText(title, 140),
+          creator: wallet.address,
+          referee: refereeAddress.trim(),
+          stakeStroops: (xlmToStroops(stake) ?? 0n).toString(),
+          potStroops: "0",
+          participantCount: 0,
+          pendingCheckins: 0,
+          mode,
+          status: "open",
+          group: "upcoming",
+          startTime,
+          endTime: startTime + period * periods,
+          numPeriods: periods,
+          requiredCheckins: Number(required),
+          trendingScore: 0,
+        };
+        const raw = window.localStorage.getItem(LIVE_CREATED_KEY);
+        const existing = raw ? (JSON.parse(raw) as unknown[]) : [];
+        const kept = (Array.isArray(existing) ? existing : []).filter(
+          (i) =>
+            i &&
+            typeof i === "object" &&
+            (i as { id?: string }).id !== entry.id,
+        );
+        window.localStorage.setItem(
+          LIVE_CREATED_KEY,
+          JSON.stringify([entry, ...kept].slice(0, 20)),
+        );
+      } catch {
+        // Storage is a nicety here. The chain list picks the
+        // challenge up within one cache window either way.
+      }
       // Route to the invite page, carrying the creation transaction
       // hash so it stays visible there with its explorer link.
       router.push(`/live/${result.id.toString()}?created=${result.hash}`);

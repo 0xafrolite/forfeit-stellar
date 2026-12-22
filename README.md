@@ -93,6 +93,21 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   time. Upcoming challenges show joining open with a countdown and
   cannot check in before they start. Nav and landing link to the list.
 
+- [x] Live challenge discovery (22 Dec): the Challenges page lists
+  live testnet challenges from the contract, not only the demo.
+  `/api/challenges` reads `challenge_count` and `get_challenge` for
+  the newest 200 challenges server side (`web/lib/discovery.ts`),
+  cached 30 seconds, with search, status tabs with counts, and
+  pagination at 10 per page. Sorts: Latest (newest challenge number
+  first, the default, so a just-created challenge sits at the top),
+  Trending (players in, proof waiting for the referee, pot size,
+  small recency lift; ended challenges are down-weighted), and
+  Ending soon. A challenge created in the browser is also saved
+  locally and merged into the list straight away, deduped by number
+  once the chain list catches up. Cards show Live badge and number,
+  pot, stake, players, referee wallet, status and plain timing, and
+  open `/live/<id>`.
+
 - [x] Wallet connect modal (22 Dec): Connect wallet opens a proper
   modal on desktop (centered) and mobile (bottom sheet), listing
   Stellar wallets only (Freighter, Albedo, xBull, LOBSTR, Hana) with
