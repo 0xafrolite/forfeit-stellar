@@ -579,8 +579,9 @@ export default function CreatePage() {
                 <>
                   <p className="hint">
                     Connect a Stellar wallet on testnet to create this
-                    challenge. Freighter, Albedo, xBull, LOBSTR and Hana are
-                    supported. Testnet money has no real value.
+                    challenge. On a phone, use the Connect wallet button at
+                    the top for wallet app options. Testnet money has no
+                    real value.
                   </p>
                   <div>
                     <button type="button" className="btn btn-secondary" onClick={onConnect}>

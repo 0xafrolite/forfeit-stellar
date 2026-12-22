@@ -3,8 +3,16 @@
 // Connect wallet button. The connect modal itself is the official
 // Stellar Wallets Kit modal (see lib/wallet.ts): it renders its own
 // overlay, wallet list and approval flows for Freighter, Albedo,
-// xBull, LOBSTR and Hana on testnet. This component only shows the
-// button, the connected address, and disconnect.
+// xBull, LOBSTR and Hana on testnet.
+//
+// On a phone there are no browser extensions, so extension wallets
+// are unavailable and their kit entries used to redirect to wallet
+// websites. That is fixed two ways: the kit hides unsupported
+// wallets on mobile, and this component first shows a plain sheet
+// that separates wallet apps (Hana, LOBSTR, Freighter, through
+// WalletConnect or the wallet in-app browser) from wallets that
+// connect in this browser (Albedo, xBull). No tap here sends the
+// user to a marketing website.
 //
 // No address is ever typed in or pasted here. The address shown is
 // the one the wallet approved, so nobody can pose as someone else.
@@ -12,9 +20,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   connectWallet,
+  connectWalletConnect,
   disconnectWallet,
+  injectedWalletPresent,
+  isMobileBrowser,
   shortAddress,
   useWallet,
+  walletConnectConfigured,
   WalletError,
 } from "../lib/wallet";
 
@@ -26,6 +38,8 @@ export default function WalletButton() {
   const [error, setError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   // Close the account menu on outside tap or Escape.
@@ -47,11 +61,12 @@ export default function WalletButton() {
     };
   }, [menuOpen]);
 
-  async function onConnect() {
+  async function runConnect(fn: () => Promise<unknown>) {
     setBusy(true);
     setError("");
     try {
-      await connectWallet();
+      await fn();
+      setSheetOpen(false);
     } catch (err) {
       setError(
         err instanceof WalletError
@@ -60,6 +75,28 @@ export default function WalletButton() {
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  function onConnect() {
+    // Phone browser and no injected wallet provider: explain the
+    // two real paths first. Desktop, and wallet in-app browsers,
+    // go straight to the official kit modal.
+    if (isMobileBrowser() && !injectedWalletPresent()) {
+      setError("");
+      setSheetOpen(true);
+      return;
+    }
+    void runConnect(connectWallet);
+  }
+
+  async function copySiteLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2500);
+    } catch {
+      setLinkCopied(false);
     }
   }
 
@@ -126,6 +163,98 @@ export default function WalletButton() {
         >
           {busy ? "Opening wallet picker..." : "Connect wallet"}
         </button>
+      )}
+      {sheetOpen && (
+        <div
+          className="wallet-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Connect wallet"
+          onClick={() => !busy && setSheetOpen(false)}
+        >
+          <div className="wallet-modal" onClick={(ev) => ev.stopPropagation()}>
+            <div className="wallet-modal-head">
+              <h2>Connect wallet</h2>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={busy}
+                onClick={() => setSheetOpen(false)}
+                aria-label="Close"
+              >
+                Close
+              </button>
+            </div>
+            <p className="wallet-modal-note">
+              Forfeit runs on Stellar testnet, so the money has no real
+              value. Pick how you want to connect.
+            </p>
+            <ul className="wallet-list">
+              {walletConnectConfigured() ? (
+                <li>
+                  <button
+                    type="button"
+                    className="wallet-option"
+                    disabled={busy}
+                    onClick={() => void runConnect(connectWalletConnect)}
+                  >
+                    <span className="wallet-option-icon" aria-hidden="true">W</span>
+                    <span className="wallet-option-text">
+                      <strong>Open wallet app</strong>
+                      <span>
+                        Hana, LOBSTR or Freighter. Your wallet app opens,
+                        you approve, then you come back here connected.
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ) : (
+                <li>
+                  <div className="wallet-option wallet-option-static">
+                    <span className="wallet-option-icon" aria-hidden="true">H</span>
+                    <span className="wallet-option-text">
+                      <strong>Hana, LOBSTR or Freighter app</strong>
+                      <span>
+                        Open this page inside your wallet app browser,
+                        then tap Connect wallet. In Hana: copy the link
+                        below, open Hana, paste it in the Hana browser.
+                        Direct app opening is being switched on.
+                      </span>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary wallet-copy-link"
+                    onClick={copySiteLink}
+                  >
+                    {linkCopied ? "Link copied" : "Copy link for wallet app"}
+                  </button>
+                </li>
+              )}
+              <li>
+                <button
+                  type="button"
+                  className="wallet-option"
+                  disabled={busy}
+                  onClick={() => void runConnect(connectWallet)}
+                >
+                  <span className="wallet-option-icon" aria-hidden="true">A</span>
+                  <span className="wallet-option-text">
+                    <strong>Connect in this browser</strong>
+                    <span>
+                      Albedo or xBull. You approve in a secure wallet
+                      window, no app needed.
+                    </span>
+                  </span>
+                </button>
+              </li>
+            </ul>
+            <p className="wallet-modal-foot">
+              Browser extension wallets only work on a computer. Nothing
+              here sends you to a wallet website.
+            </p>
+          </div>
+        </div>
       )}
       {error && (
         <p className="wallet-connect-error" role="alert">

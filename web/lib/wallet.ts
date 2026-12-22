@@ -5,7 +5,13 @@
 //
 // The kit owns the connect modal, the wallet approval flows and
 // transaction signing for Freighter (now Varial), Albedo, xBull,
-// LOBSTR and Hana. This module only:
+// LOBSTR and Hana. Mobile wallet apps (Hana, LOBSTR, Freighter)
+// connect through the kit WalletConnect module when a project ID is
+// configured, see walletConnectConfigured below. The plain Hana,
+// LOBSTR and Freighter modules only detect an injected provider
+// (browser extension or the wallet in-app browser), so on a phone
+// browser they are unavailable and must never be shown as install
+// links that dump the user on a marketing website. This module only:
 // - lazy loads the kit in the browser when the user acts (it is never
 //   imported during server rendering),
 // - pins it to Stellar testnet,
@@ -40,7 +46,45 @@ const WALLET_NAMES: Record<string, string> = {
   xbull: "xBull",
   lobstr: "LOBSTR",
   hana: "Hana",
+  wallet_connect: "WalletConnect",
 };
+
+/**
+ * WalletConnect project ID, set at deploy time. Mobile wallet apps
+ * open for approval through the WalletConnect relay, which needs
+ * our own free Reown project ID. Without it the WalletConnect
+ * module is not loaded at all and the UI says so plainly instead
+ * of sending anyone to a wallet website. Never hardcode an ID
+ * here and never borrow another app ID.
+ */
+const WALLETCONNECT_PROJECT_ID =
+  process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim() ?? "";
+
+export function walletConnectConfigured(): boolean {
+  return /^[a-zA-Z0-9-]{16,64}$/.test(WALLETCONNECT_PROJECT_ID);
+}
+
+/** Phone or tablet browser, where extension wallets cannot exist. */
+export function isMobileBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    /Android|iPhone|iPad|iPod/i.test(window.navigator.userAgent) ||
+    (window.matchMedia?.("(pointer: coarse)").matches &&
+      window.innerWidth < 900)
+  );
+}
+
+/**
+ * True when this page is already inside a wallet in-app browser
+ * that injected a Stellar provider, for example Hana mobile
+ * browser. Those wallets connect and sign directly here.
+ */
+export function injectedWalletPresent(): boolean {
+  if (typeof window === "undefined") return false;
+  const w = window as unknown as Record<string, unknown>;
+  const hana = w.hanaWallet as { stellar?: unknown } | undefined;
+  return Boolean(hana?.stellar || w.stellar || w.xBullSDK);
+}
 
 export function walletDisplayName(id: string): string {
   return WALLET_NAMES[id] ?? id;
@@ -120,6 +164,7 @@ async function loadKit(): Promise<Kit> {
         { xBullModule },
         { LobstrModule },
         { HanaModule },
+        walletConnect,
       ] = await Promise.all([
         import("@creit.tech/stellar-wallets-kit/sdk"),
         import("@creit.tech/stellar-wallets-kit/types"),
@@ -128,6 +173,9 @@ async function loadKit(): Promise<Kit> {
         import("@creit.tech/stellar-wallets-kit/modules/xbull"),
         import("@creit.tech/stellar-wallets-kit/modules/lobstr"),
         import("@creit.tech/stellar-wallets-kit/modules/hana"),
+        walletConnectConfigured()
+          ? import("@creit.tech/stellar-wallets-kit/modules/wallet-connect")
+          : Promise.resolve(null),
       ]);
       StellarWalletsKit.init({
         modules: [
@@ -136,9 +184,32 @@ async function loadKit(): Promise<Kit> {
           new xBullModule(),
           new LobstrModule(),
           new HanaModule(),
+          ...(walletConnect
+            ? [
+                new walletConnect.WalletConnectModule({
+                  projectId: WALLETCONNECT_PROJECT_ID,
+                  metadata: {
+                    name: "Forfeit",
+                    description:
+                      "Beat yourself to a challenge. Win your challenge, get your money back.",
+                    url: window.location.origin,
+                    icons: [`${window.location.origin}/icon.svg`],
+                  },
+                  allowedChains: [
+                    walletConnect.WalletConnectTargetChain.TESTNET,
+                  ],
+                }),
+              ]
+            : []),
         ],
         network: Networks.TESTNET,
-        authModal: { showInstallLabel: true, hideUnsupportedWallets: false },
+        // On a phone, extension wallets are unavailable by design.
+        // Hide them instead of showing install links that redirect
+        // to wallet websites. Mobile apps go through WalletConnect
+        // or the wallet in-app browser, explained in WalletButton.
+        authModal: isMobileBrowser()
+          ? { showInstallLabel: false, hideUnsupportedWallets: true }
+          : { showInstallLabel: true, hideUnsupportedWallets: false },
         theme: {
           background: "#ffffff",
           "background-secondary": "#f1efe9",
@@ -176,6 +247,11 @@ export class WalletError extends Error {}
  * the user approved in their own wallet app or extension.
  */
 export async function connectWallet(): Promise<ConnectedWallet> {
+  // Phone browser with WalletConnect switched on: go straight to
+  // the wallet app approval flow, from every Connect button.
+  if (isMobileBrowser() && !injectedWalletPresent() && walletConnectConfigured()) {
+    return connectWalletConnect();
+  }
   const kit = await loadKit();
   let address: string;
   try {
@@ -221,6 +297,40 @@ export async function connectWallet(): Promise<ConnectedWallet> {
     address,
     walletId,
     walletName: walletDisplayName(walletId),
+  };
+  store(wallet);
+  return wallet;
+}
+
+/**
+ * Connect a mobile wallet app (Hana, LOBSTR, Freighter) through
+ * the official kit WalletConnect module. The kit opens the Reown
+ * modal, which deep links into the wallet app on the same phone
+ * for approval, then returns the approved address here.
+ */
+export async function connectWalletConnect(): Promise<ConnectedWallet> {
+  if (!walletConnectConfigured()) {
+    throw new WalletError(
+      "Wallet app connection is not switched on yet. Open this page inside your wallet app browser, or connect with Albedo or xBull in this browser.",
+    );
+  }
+  const kit = await loadKit();
+  let address: string;
+  try {
+    kit.setWallet("wallet_connect");
+    ({ address } = await kit.getAddress());
+  } catch {
+    throw new WalletError(
+      "Connection was cancelled or the wallet app did not approve. Nothing was connected.",
+    );
+  }
+  if (!isValidStellarAddress(address)) {
+    throw new WalletError("That wallet returned an address we could not verify. Try again.");
+  }
+  const wallet: ConnectedWallet = {
+    address,
+    walletId: "wallet_connect",
+    walletName: "WalletConnect",
   };
   store(wallet);
   return wallet;

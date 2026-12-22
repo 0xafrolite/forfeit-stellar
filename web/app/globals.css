@@ -99,7 +99,9 @@ a{color:var(--primary);text-underline-offset:3px}
 .wallet-paste input{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius-md);color:var(--text);font:inherit;font-size:16px;padding:var(--s3) var(--s4);width:100%;min-height:52px}
 .wallet-paste input:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 3px var(--primary-soft)}
 .wallet-error{margin-top:var(--s4)}
-.wallet-modal-foot{margin:var(--s5) 0 0}
+.wallet-modal-foot{margin:var(--s5) 0 0;color:var(--text-2);font-size:var(--text-small);line-height:var(--leading-small)}
+.wallet-option-static{cursor:default}
+.wallet-copy-link{width:100%;margin-top:var(--s2)}
 @media (max-width:640px){
   .wallet-modal-backdrop{align-items:flex-end;padding:0}
   .wallet-modal{width:100%;max-height:92vh;border-radius:var(--radius-xl) var(--radius-xl) 0 0;padding:var(--s5) var(--s4) calc(var(--s5) + env(safe-area-inset-bottom))}

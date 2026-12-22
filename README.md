@@ -122,6 +122,32 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   charity, nobody-finishes, cancel and leave endings exact to the stroop,
   attack transactions failed on-chain (`scripts/e2e-results.json`).
 
+- [x] Mobile wallet connect fix (22 Dec, founder bug report): tapping
+  Hana, LOBSTR or Freighter in the kit modal on Android Chrome
+  redirected to wallet websites. Root cause, verified in kit 2.8.0
+  module source: those modules only detect an injected provider
+  (browser extension or wallet in-app browser), so on a phone
+  browser they are unavailable and the modal showed install links.
+  Fix: kit hides unsupported wallets on mobile
+  (`hideUnsupportedWallets`), the header Connect button first shows
+  a plain sheet separating wallet apps from in-browser wallets
+  (Albedo, xBull), and the official kit WalletConnect module is
+  wired for Hana, LOBSTR and Freighter apps. WalletConnect needs
+  our own free Reown project ID: set
+  `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` in Railway web variables
+  (see `web/.env.example`) and redeploy, then tapping Connect on a
+  phone opens the wallet app for approval. Until then, Hana users
+  open the site in the Hana in-app browser (copy link button in
+  the sheet) and connect and sign there. No tap sends users to a
+  wallet marketing website. Kit 2.8.0 is the latest stable release
+  (v3 is beta), checked 22 Dec. Sources:
+  https://www.stellarwalletskit.dev/wallets/wallet-connect.html and
+  https://www.stellarwalletskit.dev/wallets/supported-wallets-v3.html
+  (Hana and LOBSTR listed as browser extension injection,
+  WalletConnect needs your own project ID),
+  https://support.hanawallet.io/en/articles/9909964-what-is-hana-wallet
+  (Hana mobile browser for dApp access).
+
 ### In progress
 - [ ] Founder real-wallet click-through on desktop and mobile
 - [ ] Demo video (script in the submission pack)

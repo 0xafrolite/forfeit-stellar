@@ -511,9 +511,9 @@ export default function LiveChallenge({ idText }: { idText: string }) {
           <>
             <p className="panel-lede">
               Connect a Stellar wallet to join, check in or referee. This is
-              Stellar testnet, so the money has no real value. Freighter,
-              Albedo, xBull, LOBSTR and Hana can all sign here through the
-              official Stellar Wallets Kit.
+              Stellar testnet, so the money has no real value. On a phone,
+              use the Connect wallet button at the top for wallet app
+              options.
             </p>
             <button type="button" className="btn btn-primary" onClick={onConnect}>
               Connect wallet

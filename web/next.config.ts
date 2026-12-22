@@ -8,8 +8,11 @@ import type { NextConfig } from "next";
 //   'unsafe-inline'. There is no user HTML anywhere in the app (no
 //   dangerouslySetInnerHTML), which is what keeps that acceptable.
 // - Wallet icons in the kit modal load from stellar.creit.tech.
-// - connect-src allows only the testnet RPC, testnet Horizon and
-//   Friendbot. Nothing here can reach mainnet endpoints.
+// - connect-src allows the testnet RPC, testnet Horizon and
+//   Friendbot. Nothing here can reach mainnet endpoints. The
+//   WalletConnect relay hosts are listed so the kit WalletConnect
+//   module can reach mobile wallet apps when a project ID is set;
+//   without one that module never loads and nothing calls them.
 // - Albedo and xBull approve in a popup window on their own origin,
 //   so Cross-Origin-Opener-Policy must be same-origin-allow-popups:
 //   plain same-origin would sever window.opener and the signed
@@ -24,13 +27,17 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://stellar.creit.tech",
+  "img-src 'self' data: blob: https://stellar.creit.tech https://api.web3modal.org",
   "font-src 'self' data:",
   [
     "connect-src 'self'",
     "https://soroban-testnet.stellar.org",
     "https://horizon-testnet.stellar.org",
     "https://friendbot.stellar.org",
+    "https://relay.walletconnect.com",
+    "wss://relay.walletconnect.com",
+    "https://api.web3modal.org",
+    "https://pulse.walletconnect.org",
     ...(isDev ? ["ws://localhost:*", "http://localhost:*"] : []),
   ].join(" "),
   "frame-src 'self' https://albedo.link https://wallet.xbull.app",
