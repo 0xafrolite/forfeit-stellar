@@ -1,6 +1,6 @@
 # Forfeit: deployment record
 
-_Last updated: 22 Dec 2026, security hardening round. Testnet is live
+_Last updated: 22 Dec 2026, scale round (no participant cap, pull claims). Testnet is live
 (see below); no mainnet without founder approval. See SECURITY.md._
 
 ## GitHub
@@ -10,7 +10,46 @@ _Last updated: 22 Dec 2026, security hardening round. Testnet is live
 - Pushes are snapshot commits via the GitHub connector; local git history is
   also kept in this directory.
 
-## Stellar testnet, security hardening deploy (22 Dec 2026, current)
+## Stellar testnet, scale deploy (22 Dec 2026, current)
+
+Founder decision: no participant cap, viral challenges must work.
+Contract redesigned so settle and cancel are O(1) in participant count:
+running finisher counters, settle finalizes claim amount and sends the
+charity amount in one bounded step, finishers pull payouts with
+`claim()`, cancelled challenges refund by individual claim, double
+claim rejected. Participants are per-address entries with index entries
+for `get_participants_page` reads. Creator-chosen single referee stays,
+creator can participate, referee cannot join. Referee alt-wallet
+exploit is an open problem documented in `SECURITY.md`.
+
+- Contract: `CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX`
+  https://stellar.expert/explorer/testnet/contract/CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX
+- Owner: `GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J` (reused)
+- Charity pool wallet: `GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M` (reused, footer unchanged)
+- WASM: 32,159 bytes, sha256 `e74160bd2421431954ada0e033d0d9ba528159a0c0e414cb13359bdc1da26694`
+- Upload tx: `8e7bd9e488a568cf00411d379c31040972b03ddf3f9374eefd258b2177cd7099`
+- Deploy tx: `aa55dcf40ea23256ecb5110299d9ce68a020d38ce1201b49a1935df27155abe3`
+- Owner set_charity_wallet tx: `5eb3e5880055fb624600f74084466b875d618a645ce403808cdfa0488f7bb765`
+- E2E: 170 assertions, 11 scenarios, all pass, final contract balance 0.
+  Viral scenario: 60 participants joined one challenge past the old
+  50 cap, 40 finishers, pot 600,000,060 stroops, share 15,000,001
+  stroops claimed exactly by each finisher, charity dust 20 stroops,
+  settle `27105af3...`, creator claim `c3c02c5d...`. Split settle
+  `aec75f72...`, charity settle `b657c88c...`, nobody-finishes settle
+  `43da1dc1...`, cancel `c702f0cb...`, non-referee confirm FAILED
+  `e7de738e...`, non-owner charity change FAILED `4cbb3c4e...`.
+  Full record in `scripts/e2e-results.json`, reproduce with
+  `node scripts/e2e.mjs` (deploys a fresh contract each run, pools 32
+  Friendbot accounts for the deploy rent quote, join contention
+  retries included).
+- Join contention note: many joins simulated at the same moment can
+  fail footprint checks because participant indexes come from the
+  shared count. Retrying after resimulation succeeds, no stake moves
+  on a failed join.
+
+The security hardening contract below is superseded by this deploy.
+
+## Stellar testnet, security hardening deploy (22 Dec 2026, superseded)
 
 Contract audit fixes deployed and proven end to end. Full findings in
 `SECURITY.md`, scenario record in `scripts/e2e-results.json`, reproduce

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, ShareButton, StreakFlame } from "../../../components/ui";
+import { ListControls, usePagedList } from "../../../components/Pagination";
 import type { Challenge, Participant } from "../../../lib/forfeit";
 import {
   computeSettlement,
@@ -134,6 +135,22 @@ export default function ChallengePage({
     () => (challenge ? computeSettlement(challenge) : null),
     [challenge],
   );
+  // No participant cap, so the streak grid, proof queue and payout
+  // table each show 10 rows at a time with search. Demo rows are in
+  // memory already; paging here keeps rendering bounded.
+  const participantsList = usePagedList(
+    challenge?.participants ?? [],
+    (p) => [p.name, p.addressLabel],
+  );
+  const pendingList = usePagedList(
+    (challenge?.checkins ?? []).filter((ci) => ci.status === "pending"),
+    (ci) => [
+      challenge?.participants.find((p) => p.id === ci.participantId)?.name,
+    ],
+  );
+  const payoutList = usePagedList(settlement?.rows ?? [], (row) => [
+    row.recipient,
+  ]);
 
   if (!ready) {
     return (
@@ -214,14 +231,14 @@ export default function ChallengePage({
       cta: "Skip to the end ↓",
     },
     {
-      title: "Pay the winners",
-      body: "The challenge is over. Pay out the pot and see who gets what.",
+      title: "Finalize the payouts",
+      body: "The challenge is over. Finalize the payouts, then each winner claims their own money.",
       target: "#settle-panel",
-      cta: "Pay out ↓",
+      cta: "Finalize ↓",
     },
     {
       title: "Done. That is the whole idea",
-      body: "Pay in, check in every day, referee approves, winners get paid. This already worked with real transactions. See the proof on the home page.",
+      body: "Pay in, check in every day, referee approves, winners claim their payout. This already worked with real transactions. See the proof on the home page.",
       target: "/#proof",
       cta: "See the proof →",
     },
@@ -249,8 +266,6 @@ export default function ChallengePage({
     ev.preventDefault();
     const name = cleanText(joinName, 60);
     if (name.length < 2) return setJoinError("Enter a display name (at least 2 characters).");
-    if (c.participants.length >= 50)
-      return setJoinError("This challenge is full (50 players).");
     if (c.participants.some((p) => p.name.toLowerCase() === name.toLowerCase()))
       return setJoinError("That name is already in this challenge: one entry per person.");
     const amount = xlmToStroops(joinStake || formatXlmExact(stake));
@@ -504,9 +519,9 @@ export default function ChallengePage({
             </div>
             <div className="stat-sub">
               {c.status === "settled"
-                ? "Winners paid"
+                ? "Winners claim their payout"
                 : ended
-                  ? "Ready to pay out"
+                  ? "Ready to finalize payouts"
                   : upcoming
                     ? startAt
                       ? `${formatExact(startAt)}. Join before then.`
@@ -542,6 +557,25 @@ export default function ChallengePage({
         {c.participants.length === 0 ? (
           <p className="notice">Nobody has joined yet. Join below to start the pot.</p>
         ) : (
+          <>
+          <ListControls
+            idPrefix="demo-participants"
+            label="participants"
+            query={participantsList.query}
+            onQueryChange={participantsList.setQuery}
+            page={participantsList.page}
+            totalPages={participantsList.totalPages}
+            onPageChange={participantsList.setPage}
+            total={participantsList.total}
+            unfilteredTotal={participantsList.unfilteredTotal}
+            from={participantsList.from}
+            to={participantsList.to}
+            searchLabel="Search participants"
+            searchPlaceholder="Search by name"
+          />
+          {participantsList.pageItems.length === 0 ? (
+            <p className="notice">No participants match your search. Clear the search to see everyone.</p>
+          ) : (
           <div className="grid-wrap">
             <table className="streak">
               <caption className="stat-label table-caption">
@@ -566,7 +600,7 @@ export default function ChallengePage({
                 </tr>
               </thead>
               <tbody>
-                {c.participants.map((p) => (
+                {participantsList.pageItems.map((p) => (
                   <tr key={p.id}>
                     <td className="participant-col">
                       <span className="participant-id">
@@ -606,6 +640,8 @@ export default function ChallengePage({
               </tbody>
             </table>
           </div>
+          )}
+          </>
         )}
         <div className="legend" aria-label="Legend">
           <span><span className="cell cell-confirmed">✓</span>Done</span>
@@ -628,7 +664,26 @@ export default function ChallengePage({
           {pendingCheckins.length === 0 ? (
             <p className="notice">No proof waiting for the referee.</p>
           ) : (
-            pendingCheckins.map((ci) => (
+            <>
+            <ListControls
+              idPrefix="demo-proof"
+              label="proof items"
+              labelSingular="proof item"
+              query={pendingList.query}
+              onQueryChange={pendingList.setQuery}
+              page={pendingList.page}
+              totalPages={pendingList.totalPages}
+              onPageChange={pendingList.setPage}
+              total={pendingList.total}
+              unfilteredTotal={pendingList.unfilteredTotal}
+              from={pendingList.from}
+              to={pendingList.to}
+              searchLabel="Search waiting proof"
+              searchPlaceholder="Search by name"
+            />
+            {pendingList.pageItems.length === 0 ? (
+              <p className="notice">No waiting proof matches your search. Clear the search to see it all.</p>
+            ) : pendingList.pageItems.map((ci) => (
               <div key={ci.id} className="pending-item">
                 <div>
                   <strong className="pending-who">
@@ -640,7 +695,8 @@ export default function ChallengePage({
                 </div>
                 <span className="pill">Waiting for referee</span>
               </div>
-            ))
+            ))}
+            </>
           )}
         </section>
       )}
@@ -656,7 +712,26 @@ export default function ChallengePage({
         {pendingCheckins.length === 0 ? (
           <p className="notice">No proof waiting. The referee can relax for now.</p>
         ) : (
-          pendingCheckins.map((ci) => (
+          <>
+          <ListControls
+            idPrefix="demo-referee-queue"
+            label="proof items"
+            labelSingular="proof item"
+            query={pendingList.query}
+            onQueryChange={pendingList.setQuery}
+            page={pendingList.page}
+            totalPages={pendingList.totalPages}
+            onPageChange={pendingList.setPage}
+            total={pendingList.total}
+            unfilteredTotal={pendingList.unfilteredTotal}
+            from={pendingList.from}
+            to={pendingList.to}
+            searchLabel="Search waiting proof"
+            searchPlaceholder="Search by name"
+          />
+          {pendingList.pageItems.length === 0 ? (
+            <p className="notice">No waiting proof matches your search. Clear the search to see it all.</p>
+          ) : pendingList.pageItems.map((ci) => (
             <div key={ci.id} className="pending-item">
               <div>
                 <strong className="pending-who">
@@ -710,7 +785,8 @@ export default function ChallengePage({
                 </button>
               </div>
             </div>
-          ))
+          ))}
+          </>
         )}
       </section>
       )}
@@ -832,8 +908,8 @@ export default function ChallengePage({
         <section className="panel" aria-labelledby="join-heading">
           <h2 id="join-heading">Join this challenge</h2>
           <p className="panel-lede">
-            Put in {formatXlmExact(stake)} XLM to join. This is a demo, so
-            no real money moves. The referee name, {c.refereeName}, is only a demo label. By joining,
+            Put in {formatXlmExact(stake)} XLM to join. There is no limit
+            on how many can join. This is a demo, so no real money moves. The referee name, {c.refereeName}, is only a demo label. By joining,
             you accept their decisions. Joining closes when the challenge
             starts{startAt ? ` ${timingLine(c).toLowerCase()}, ${formatExact(startAt)}` : ""}. Proof photos
             are only shared with your referee and group, and delete 24
@@ -886,6 +962,8 @@ export default function ChallengePage({
             ? "Winners share the whole pot equally, including money from people who failed."
             : "Winners get their money back. Money from people who failed goes to the Forfeit charity pool, a public wallet anyone can track."}{" "}
           If nobody finishes, the whole pot goes to the Forfeit charity pool.
+          After the end, payouts are finalized first, then each winner
+          claims their own payout.
           {settlement.projected &&
             " This shows what would happen if everyone still in the challenge finishes."}
         </p>
@@ -893,6 +971,26 @@ export default function ChallengePage({
         {c.participants.length === 0 ? (
           <p className="notice">Nobody has put money in yet, so there is no pot.</p>
         ) : (
+          <>
+          <ListControls
+            idPrefix="demo-payouts"
+            label="payout rows"
+            labelSingular="payout row"
+            query={payoutList.query}
+            onQueryChange={payoutList.setQuery}
+            page={payoutList.page}
+            totalPages={payoutList.totalPages}
+            onPageChange={payoutList.setPage}
+            total={payoutList.total}
+            unfilteredTotal={payoutList.unfilteredTotal}
+            from={payoutList.from}
+            to={payoutList.to}
+            searchLabel="Search payouts"
+            searchPlaceholder="Search by name"
+          />
+          {payoutList.pageItems.length === 0 ? (
+            <p className="notice">No payout rows match your search. Clear the search to see everyone.</p>
+          ) : (
           <div className="grid-wrap">
             <table className="payouts">
               <caption className="stat-label table-caption">
@@ -906,7 +1004,7 @@ export default function ChallengePage({
                 </tr>
               </thead>
               <tbody>
-                {settlement.rows.map((row, i) => (
+                {payoutList.pageItems.map((row, i) => (
                   <tr key={i}>
                     <td>
                       <strong>{row.recipient}</strong>{" "}
@@ -921,6 +1019,33 @@ export default function ChallengePage({
                       >
                         {row.kind}
                       </span>
+                      {c.status === "settled" &&
+                      row.kind === "finisher" &&
+                      row.participantId ? (
+                        c.participants.find((p) => p.id === row.participantId)
+                          ?.claimed ? (
+                          <span className="pill pill-finished u-ml-3">Claimed</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-small u-ml-3"
+                            onClick={() => {
+                              updateChallenge(c.id, (ch) => {
+                                const winner = ch.participants.find(
+                                  (p) => p.id === row.participantId,
+                                );
+                                if (winner) winner.claimed = true;
+                                return ch;
+                              });
+                              setMessage(
+                                `${row.recipient} claimed ${formatXlmExact(row.stroops)} XLM. Demo only, no real money moved.`,
+                              );
+                            }}
+                          >
+                            Claim payout (demo)
+                          </button>
+                        )
+                      ) : null}
                     </td>
                     <td>{row.note}</td>
                     <td className="amount" title={`${formatXlmExact(row.stroops)} XLM`}>
@@ -939,13 +1064,16 @@ export default function ChallengePage({
               </tbody>
             </table>
           </div>
+          )}
+          </>
         )}
 
         <p className="hint u-mt-4">
           Demo controls below move time forward for testing. They are not
-          referee actions. Paying out is not a referee action either: in
-          live mode anyone can trigger payouts after the end, and the
-          contract decides who gets what.
+          referee actions. Finalizing payouts is not a referee action
+          either: in live mode anyone can finalize after the end, the
+          contract decides who gets what, and each winner then claims
+          their own payout.
         </p>
         <div className="sim-controls">
           {upcoming && (
@@ -979,7 +1107,7 @@ export default function ChallengePage({
                   updateChallenge(c.id, advanceDay);
                   setMessage(
                     c.currentDay >= c.durationDays
-                      ? "Final day done. The challenge has ended. Pay out the pot below."
+                      ? "Final day done. The challenge has ended. Finalize the payouts below."
                       : `Now on day ${c.currentDay + 1}.${
                           hadPending
                             ? " Proof that was not checked in time counts as missed."
@@ -996,7 +1124,7 @@ export default function ChallengePage({
                 onClick={() => {
                   updateChallenge(c.id, fastForward);
                   setMessage(
-                    "Everyone still in finished their remaining days. The challenge has ended. Pay out the pot below.",
+                    "Everyone still in finished their remaining days. The challenge has ended. Finalize the payouts below.",
                   );
                 }}
               >
@@ -1011,11 +1139,11 @@ export default function ChallengePage({
               onClick={() => {
                 updateChallenge(c.id, (ch) => ({ ...ch, status: "settled" }));
                 setMessage(
-                  "Paid out. Winners get the amounts shown in the table above.",
+                  "Payouts finalized. Winners can now claim the amounts shown in the table above.",
                 );
               }}
             >
-              Pay out now
+              Finalize payouts
             </button>
           )}
           {c.isDemo && (
@@ -1040,9 +1168,9 @@ export default function ChallengePage({
                 <span key={i} style={{ left: `${(i * 41) % 100}%`, animationDelay: `${(i % 8) * 0.12}s` }} />
               ))}
             </div>
-            <p className="celebration-title">🏆 Winners paid</p>
+            <p className="celebration-title">🏆 Payouts finalized</p>
           <p className="success">
-            The pot has been paid out as shown in the table above
+            Winners claim their own payout from the table above
             {settlement.dustStroops > 0n &&
               `, with a small leftover of ${formatXlmExact(settlement.dustStroops)} XLM going to the charity pool`}
             .

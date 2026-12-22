@@ -85,7 +85,7 @@ export function AvatarStack({ participants }: { participants: Participant[] }) {
     return <span className="avatar-stack-empty">No one in yet, be first</span>;
   }
   return (
-    <span className="avatar-stack" aria-label={`${participants.length} participants: ${participants.map((p) => p.name).join(", ")}`}>
+    <span className="avatar-stack" aria-label={`${participants.length} participants: ${participants.slice(0, 6).map((p) => p.name).join(", ")}${participants.length > 6 ? ` and ${participants.length - 6} more` : ""}`}>
       {participants.slice(0, 6).map((p) => (
         <Avatar key={p.id} name={p.name} size="sm" dimmed={p.status === "failed"} />
       ))}

@@ -3,8 +3,8 @@
 **Forfeit - beat yourself to a challenge. Win your challenge, get your money
 back. Lose, and it goes to the other participants or the charity pool.**
 Pick a challenge, put money in with friends, check in every day with proof,
-a referee the creator picks approves or rejects it, and winners get paid
-automatically. Under the hood the pot sits in a Soroban escrow contract on
+a referee the creator picks approves or rejects it, and winners claim
+their payout. Under the hood the pot sits in a Soroban escrow contract on
 Stellar, so nobody holds the money and nobody can forget to pay out.
 
 Built for **Stellar Hacks: Full Orbit** (DoraHacks, deadline 29 Dec 2026 20:00 UTC,
@@ -12,13 +12,13 @@ target submission 28 Dec). Standalone project.
 
 > ⚠️ **No real money.** The web demo is simulated locally. The contract is
 > proven live on Stellar testnet (valueless XLM), contract
-> `CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ`, full loop
+> `CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX`, full loop
 > settled 22 Dec 2026 (see `DEPLOYMENT.md`). No mainnet until it is fully
 > functional and reviewed.
 
 ## Status / handoff
 
-_Last updated: 22 Dec 2026, referee identity clarity fix (build day 1). This section is
+_Last updated: 22 Dec 2026, scale round: no participant cap, pull claims, pagination (build day 1). This section is
 the living handoff, update it at every milestone so anyone (human or agent) can
 continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 
@@ -26,9 +26,9 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 - [x] Product spec + architecture: [`FORFEIT_OVERVIEW_ARCHITECTURE.md`](./FORFEIT_OVERVIEW_ARCHITECTURE.md)
 - [x] Demo participant renamed to Afrolite; founder real name removed from repo and site
 - [x] Toolchain: rustc 1.100.1 + stellar CLI 30.1.0 (`~/.cargo/bin`), soroban-sdk 30.1.0
-- [x] Soroban escrow contract (`contracts/forfeit/`), **29/29 unit tests pass**
+- [x] Soroban escrow contract (`contracts/forfeit/`), **34/34 unit tests pass**
   (`cargo test`, verified 22 Dec), WASM built via `stellar contract build`
-  (24,972 bytes, sha256 `b0a80654...0103`)
+  (32,159 bytes, sha256 `e74160bd...6694`)
 - [x] Live demo script (`scripts/demo.mjs`): friendbot-fund, deploy, create,
   4 join/stake, check-ins, referee confirms, 1 flakes, mark_failed, settle,
   balance verification, prints every tx hash. `NETWORK=testnet|futurenet`.
@@ -38,8 +38,8 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 - [x] GitHub repo live: https://github.com/Okiki3/forfeit-stellar
   (first snapshot push `c8221f85`, 22 Dec)
 - [x] **Full loop proven live on testnet** (22 Dec): current contract
-  `CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ` (security
-  hardening deploy, E2E scenarios in `scripts/e2e-results.json`). Earlier
+  `CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX` (scale
+  deploy, E2E scenarios in `scripts/e2e-results.json`). Earlier
   testnet deploys proved the 4 x 20 XLM loop and are recorded as history
   in `DEPLOYMENT.md`. Testnet rent makes WASM uploads quote far above the
   inner fee cap; CAP-66 fee-bump transactions pay the resource fee, built
@@ -113,8 +113,8 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 - [x] Security hardening round (22 Dec): full contract and web audit in
   [`SECURITY.md`](./SECURITY.md). Asset fixed by owner in constructor,
   referee-review grace so pending proof cannot be failed by a race, TTL
-  covers challenge life, safety caps (50 players, 90 days, start within
-  30 days), `leave()` refund before start, 29/29 contract tests. Official
+  covers challenge life, safety caps (90 days, start within
+  30 days), `leave()` refund before start, 29/29 contract tests at that round. Official
   Stellar Wallets Kit modal on desktop and mobile. Live staking wired:
   create, join, leave, check-in, referee review, mark failed, settle and
   cancel against the testnet contract from the connected wallet, demo
@@ -170,6 +170,32 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   WalletConnect needs your own project ID),
   https://support.hanawallet.io/en/articles/9909964-what-is-hana-wallet
   (Hana mobile browser for dApp access).
+
+- [x] Scale round (22 Dec, founder decision): participant cap removed
+  entirely, viral challenges can take unlimited joins. Contract redesigned
+  so settle and cancel are O(1) in participant count: running finisher
+  counters, settle finalizes claim amount and sends charity amount in one
+  bounded step, finishers pull payouts with `claim()`, cancelled
+  challenges refund by individual claim, double claim rejected.
+  Participants are per-address storage entries with index entries for
+  `get_participants_page` reads (page size capped at 100 per read, that
+  is a read limit, not a participant cap). 34/34 contract tests pass,
+  including a 220-participant simulation. Testnet E2E: 170 assertions,
+  60 participants joined one challenge past the old cap, 40 finishers
+  claimed exact shares, contract ended at 0. Web participant lists,
+  streak grid and referee queue paginate 10 per page with search by
+  name or wallet address. Known contention: many joins landing at the
+  same moment can fail footprint checks and need a retry, because
+  participant indexes are assigned from the shared count. No stake moves
+  on a failed join.
+- [x] Referee exploit open problem (22 Dec, founder decision): single
+  creator-chosen referee stays for now, no three referees, no referee
+  bond, creator can participate, referee cannot join. Open risk is
+  documented in `SECURITY.md`: a creator could use an alt wallet as
+  referee, decline honest proof and take the pot in split mode.
+  Candidate directions charity-only public forfeits and a dispute
+  refund window are recorded there as undecided. Think hard before
+  mainnet.
 
 ### In progress
 - [ ] Founder real-wallet click-through on desktop and mobile
@@ -244,7 +270,7 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 4. **Confirm**, the referee confirms or rejects each check-in on-chain.
 5. **Fail**, miss so many periods that the required check-ins become unreachable
    and anyone can mark you failed. Your stake stays in the pot.
-6. **Settle**, after the end, anyone triggers settlement:
+6. **Settle and claim**, after the end, anyone finalizes settlement, then each finisher claims their payout:
    - *Split mode:* finishers split the whole pot (80 ÷ 3 finishers ≈ 26.67 XLM each,
      integer dust to charity).
    - *Charity mode:* finishers get their stake back; forfeits go to the
@@ -293,7 +319,7 @@ testnet-only, valueless).
 
 ## Deployment
 
-- **Stellar testnet contract:** `CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ` (live 22 Dec 2026, full loop settled, see `DEPLOYMENT.md`)
+- **Stellar testnet contract:** `CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX` (live 22 Dec 2026, full loop settled, see `DEPLOYMENT.md`)
 - **Charity pool wallet (testnet):** `GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M`
   https://stellar.expert/explorer/testnet/account/GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M
 - **Contract owner (testnet):** `GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J`
@@ -305,7 +331,7 @@ event on-chain, then update `CHARITY_WALLET` in `web/lib/onchain.ts` and
 push so the footer shows the new wallet:
 
 ```bash
-stellar contract invoke --id CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ \
+stellar contract invoke --id CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX \
   --source-account <owner-key> --network testnet \
   -- set_charity_wallet --new_wallet <YOUR_WALLET_ADDRESS>
 ```

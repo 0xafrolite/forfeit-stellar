@@ -7,7 +7,7 @@
 // transactions below, which belong to the deployment they were made
 // on). All live reads and writes derive from here.
 export const TESTNET_CONTRACT =
-  "CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ";
+  "CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX";
 
 const explorer = (kind: "contract" | "tx" | "account", id: string) =>
   `https://stellar.expert/explorer/testnet/${kind}/${id}`;
@@ -47,37 +47,37 @@ export const ONCHAIN_PROOF = {
     tx(
       "Contract published",
       "The payment contract went live on testnet, asset fixed by the owner",
-      "3eaa4ba49a2ef66c8a7103a097a4115509078ae9e33e7bd26a8919f6e32b850e",
+      "aa55dcf40ea23256ecb5110299d9ce68a020d38ce1201b49a1935df27155abe3",
     ),
     tx(
       "Charity pool wallet set by owner",
       "Only the owner can set it. Creators, players and referees cannot",
-      "c5c85bee788f37f40219128ef9fac1cbb31f1ac621e8bcd166e3d86452a09c51",
+      "5eb3e5880055fb624600f74084466b875d618a645ce403808cdfa0488f7bb765",
     ),
     tx(
-      "Winners split the pot",
-      "Four paid in, three finished, one failed, winners paid automatically",
-      "7848ac9f7cb713b2cd8f67a3800791d1d244af55a8205ddd7eb7245134e2105b",
+      "60 players, no cap",
+      "Sixty players joined one challenge, forty finished and claimed their payout",
+      "27105af307c84f320af6f7fb86bdbf542f096505a6366d9c4ab5878b5c9ac1ce",
     ),
     tx(
       "Charity mode paid out",
       "Finishers got their stake back, the failed stake went to the charity pool",
-      "9019c0a3c7639e0e806b4845b323f7da70f066e4c442b8960e6c2956f46e7c9e",
+      "b657c88c3ffd7d6ef0c287fbb444dd0fc8c3bd8b2c2adaf861ef2d59e5b0bfb4",
     ),
     tx(
       "Nobody finished",
       "The whole pot went to the charity pool",
-      "964d863310f6632f092946c16be050232067ca616568a2ad576ce6a67ce1d3b7",
+      "43da1dc1244ba6ccc83c54822898962141a20dbde576ff4f3bd6b54d9a4d4298",
     ),
     tx(
       "Refunds before start",
-      "A cancelled challenge refunded every player in full",
-      "a087883f73e093fef740ac647f850c946039307dda7db259e48c49af0b84e716",
+      "A cancelled challenge let every player claim a full refund",
+      "c702f0cb0d026c8594a1adaa374e85d2821b18e8df6b0626acbee13728e1614e",
     ),
     tx(
       "Attack blocked",
       "Someone who is not the owner tried to change the charity wallet. It failed",
-      "ebd1aa230d4725dd39f137b710bd233758a8229dfaab58c07b8511bfc8e6cf8c",
+      "4cbb3c4efd36e7655d5f7a015096f3622f15729d28a0db89177c27e1bc43264b",
     ),
   ] as ProofTx[],
 };

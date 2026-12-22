@@ -67,6 +67,13 @@ Radius: 8 small, 12 inputs and cells, 16 cards and panels, 24 hero card,
   hamburger button right. The hamburger opens a clean dropdown panel
   with the nav links (48px rows), closes on tap, route change or
   Escape, and uses aria-expanded. No scrollable nav row.
+- Long lists (participants, streak grid, referee proof queue, payouts):
+  challenges have no participant cap, so lists show 10 rows per page
+  with a search box (name or wallet address), a plain count line
+  ("500 participants, showing 1 to 10"), and Previous, Next and page
+  number buttons (compact, with ellipses for many pages). Search
+  returns to page 1. Controls hide on lists of 10 or fewer with no
+  active search. Component: `components/Pagination.tsx`.
 - Footer: product name, founder tagline, the Forfeit charity pool
   wallet (shortened address, copy button, explorer link, so anyone can
   track charity money), links to Create, Reputation, On-chain proof

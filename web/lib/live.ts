@@ -57,13 +57,28 @@ export interface LiveChallenge {
   periodSecs: number;
   numPeriods: number;
   requiredCheckins: number;
-  maxParticipants: number;
+  // No participant cap: anyone can join before the start, so the
+  // count below is the only size the web app ever assumes.
   mode: LiveMode;
   status: LiveStatus;
   potStroops: bigint;
   participantCount: number;
   /** Check-ins waiting for referee review, across all players. */
   pendingCheckins: number;
+  /**
+   * Settlement figures, read defensively because the exact field
+   * names on the redesigned contract are not final yet. Null means
+   * the contract did not expose the figure; the UI then computes
+   * display amounts from the pot, stake and finisher count.
+   * Assumed names are listed in parseChallenge.
+   */
+  finisherCount: number | null;
+  /** Amount each finisher can claim, in stroops, when exposed. */
+  shareStroops: bigint | null;
+  /** Amount routed to the charity pool, in stroops, when exposed. */
+  charityStroops: bigint | null;
+  /** Participants who have already claimed, when exposed. */
+  claimedCount: number | null;
 }
 
 export interface LiveParticipant {
@@ -72,6 +87,12 @@ export interface LiveParticipant {
   /** Submitted check-ins the referee has not reviewed yet. */
   pendingCheckins: number;
   failed: boolean;
+  /** Guaranteed finisher flag, set when required check-ins are met. */
+  finisher: boolean;
+  /** True once this participant has claimed a payout or refund. */
+  claimed: boolean;
+  /** Claimable amount in stroops when the contract exposes it. */
+  claimStroops: bigint | null;
 }
 
 export interface LiveCheckin {
@@ -105,7 +126,7 @@ const CONTRACT_ERRORS: Record<number, string> = {
   2: "That challenge does not exist on testnet. Check the challenge number.",
   3: "This challenge is no longer open.",
   4: "You have already joined this challenge.",
-  5: "This challenge is full.",
+  5: "That action is not allowed in this challenge right now.",
   6: "The referee cannot join their own challenge.",
   7: "Joining closed when this challenge started.",
   8: "That wallet has not joined this challenge.",
@@ -119,10 +140,16 @@ const CONTRACT_ERRORS: Record<number, string> = {
   16: "Payouts cannot run yet. The challenge must end first, and if proof is still waiting for the referee, payouts wait up to 3 extra days so the referee can finish reviewing.",
   17: "It is too late to cancel. The challenge has already started.",
   18: "That period does not exist in this challenge.",
-  19: "Those numbers are too large. Lower the stake or the player limit.",
+  19: "Those numbers are too large. Lower the stake.",
   20: "It is too late to leave. The challenge has already started.",
+  21: "There is nothing to claim yet. Payouts must be finalized first, or the challenge cancelled.",
+  22: "You have already claimed this money.",
+  23: "There is nothing to claim for this wallet. Only finishers can claim a payout.",
 };
 
+// Code 5 was the old challenge-full error. It stays unused on the
+// contract now that there is no participant cap, so it keeps a
+// generic message here.
 function plainError(raw: string): string {
   const match = raw.match(/Error\(Contract, #(\d+)\)/);
   if (match) {
@@ -163,6 +190,41 @@ function asBigInt(value: unknown): bigint {
   return 0n;
 }
 
+/**
+ * First present field among the assumed names, as a bigint.
+ * The settlement field names below are assumptions to reconcile
+ * once the redesigned contract lands; display maths does not depend
+ * on any single one of them being right.
+ */
+function firstBigInt(
+  record: Record<string, unknown>,
+  names: string[],
+): bigint | null {
+  for (const name of names) {
+    const value = record[name];
+    if (typeof value === "bigint") return value;
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return BigInt(Math.trunc(value));
+    }
+  }
+  return null;
+}
+
+function firstNumber(
+  record: Record<string, unknown>,
+  names: string[],
+): number | null {
+  const value = firstBigInt(record, names);
+  return value === null ? null : Number(value);
+}
+
+function firstBoolean(
+  record: Record<string, unknown>,
+  names: string[],
+): boolean {
+  return names.some((name) => record[name] === true);
+}
+
 function parseChallenge(id: bigint, raw: unknown): LiveChallenge {
   const c = raw as Record<string, unknown>;
   const modeRaw = c.mode;
@@ -175,7 +237,7 @@ function parseChallenge(id: bigint, raw: unknown): LiveChallenge {
     if (v && typeof v === "object") {
       const tag = (v as { tag?: string }).tag;
       if (tag === "Split" || tag === "Open") return 0;
-      if (tag === "Charity" || tag === "Settled") return 1;
+      if (tag === "Charity" || tag === "Settled" || tag === "Finalized") return 1;
       if (tag === "Cancelled") return 2;
     }
     return 0;
@@ -195,7 +257,6 @@ function parseChallenge(id: bigint, raw: unknown): LiveChallenge {
     periodSecs: Number(asBigInt(c.period_secs)),
     numPeriods: Number(c.num_periods ?? 0),
     requiredCheckins: Number(c.required_checkins ?? 0),
-    maxParticipants: Number(c.max_participants ?? 0),
     mode: enumValue(modeRaw) === 1 ? "charity" : "split",
     status:
       enumValue(statusRaw) === 1
@@ -204,8 +265,34 @@ function parseChallenge(id: bigint, raw: unknown): LiveChallenge {
           ? "cancelled"
           : "open",
     potStroops: asBigInt(c.pot),
-    participantCount: Number(c.participant_count ?? 0),
+    participantCount: Number(
+      firstBigInt(c, ["participant_count", "participants_count"]) ?? 0n,
+    ),
     pendingCheckins: Number(c.pending_checkins ?? 0),
+    // Assumed settlement field names, first match wins:
+    finisherCount: firstNumber(c, [
+      "finisher_count",
+      "finishers",
+      "finished_count",
+      "winner_count",
+      "winners",
+    ]),
+    shareStroops: firstBigInt(c, [
+      "claim_amount",
+      "share_amount",
+      "payout_per_finisher",
+      "finisher_share",
+      "share_per_finisher",
+      "per_finisher_amount",
+      "payout_amount",
+    ]),
+    charityStroops: firstBigInt(c, [
+      "charity_amount",
+      "charity_payout",
+      "charity_share",
+      "to_charity",
+    ]),
+    claimedCount: firstNumber(c, ["claimed_count"]),
   };
 }
 
@@ -235,24 +322,126 @@ export async function fetchChallengeCount(): Promise<bigint> {
   return asBigInt(raw);
 }
 
-export async function fetchParticipants(id: bigint): Promise<LiveParticipant[]> {
-  const list = (await simulateRead("get_participants", [u64(id)])) as unknown[];
-  const addresses = (Array.isArray(list) ? list : []).map(String);
-  const valid = addresses.filter((a) => isValidStellarAddress(a)).slice(0, 50);
-  return Promise.all(
-    valid.map(async (address) => {
-      const raw = (await simulateRead("get_participant", [
-        u64(id),
-        addr(address),
-      ])) as Record<string, unknown> | null;
-      return {
-        address,
-        confirmedCheckins: Number(raw?.confirmed_checkins ?? 0),
-        pendingCheckins: Number(raw?.pending_checkins ?? 0),
-        failed: Boolean(raw?.failed),
-      };
+function parseParticipant(
+  address: string,
+  raw: Record<string, unknown>,
+): LiveParticipant {
+  return {
+    address,
+    confirmedCheckins: Number(
+      firstBigInt(raw, ["confirmed_checkins", "confirmed"]) ?? 0n,
+    ),
+    pendingCheckins: Number(
+      firstBigInt(raw, ["pending_checkins", "pending"]) ?? 0n,
+    ),
+    failed: firstBoolean(raw, ["failed", "is_failed"]),
+    finisher: firstBoolean(raw, ["finisher", "is_finisher"]),
+    // Assumed claim field names, first match wins:
+    claimed: firstBoolean(raw, [
+      "claimed",
+      "has_claimed",
+      "payout_claimed",
+      "refund_claimed",
+    ]),
+    claimStroops: firstBigInt(raw, [
+      "claim_amount",
+      "payout_amount",
+      "amount_owed",
+      "owed_amount",
+      "refund_amount",
+    ]),
+  };
+}
+
+/**
+ * One participant by wallet address, or null when that wallet has
+ * not joined. This is the direct lookup behind address search and
+ * the connected wallet state, so neither needs the full list.
+ */
+export async function fetchParticipant(
+  id: bigint,
+  address: string,
+): Promise<LiveParticipant | null> {
+  if (!isValidStellarAddress(address)) return null;
+  let raw: unknown;
+  try {
+    raw = await simulateRead("get_participant", [u64(id), addr(address)]);
+  } catch (err) {
+    // The contract may return an error instead of an empty value for
+    // a wallet that never joined. That one case means "not joined";
+    // anything else is a real read failure and stays visible.
+    if (err instanceof LiveError && /has not joined/.test(err.message)) {
+      return null;
+    }
+    throw err;
+  }
+  if (!raw || typeof raw !== "object") return null;
+  return parseParticipant(address, raw as Record<string, unknown>);
+}
+
+/**
+ * Exact amount claim() would pay this wallet right now, from
+ * get_claimable. Zero when nothing is claimable. Returns null when
+ * the read is unavailable, so the UI falls back to computed amounts.
+ */
+export async function fetchClaimable(
+  id: bigint,
+  address: string,
+): Promise<bigint | null> {
+  if (!isValidStellarAddress(address)) return null;
+  try {
+    const raw = await simulateRead("get_claimable", [u64(id), addr(address)]);
+    return typeof raw === "bigint" || typeof raw === "number"
+      ? asBigInt(raw)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One bounded page of participants from get_participants_page.
+ * ABI: (challenge_id: u64, start: u32, limit: u32) returns a list
+ * of wallet addresses. Participant records carrying an address
+ * field are also accepted defensively. Addresses are filled in
+ * with get_participant, at most `limit` extra reads.
+ * There is no participant cap, so callers must always pass a small
+ * limit (the list UI uses 10) and never fetch the whole challenge.
+ */
+export async function fetchParticipantsPage(
+  id: bigint,
+  start: number,
+  limit: number,
+): Promise<LiveParticipant[]> {
+  const safeStart = Math.max(0, Math.trunc(start));
+  const safeLimit = Math.min(100, Math.max(1, Math.trunc(limit)));
+  const list = (await simulateRead("get_participants_page", [
+    u64(id),
+    u32(safeStart),
+    u32(safeLimit),
+  ])) as unknown;
+  const entries = Array.isArray(list) ? list : [];
+  const people = await Promise.all(
+    entries.map(async (entry): Promise<LiveParticipant | null> => {
+      if (typeof entry === "string") {
+        if (!isValidStellarAddress(entry)) return null;
+        return fetchParticipant(id, entry);
+      }
+      if (entry && typeof entry === "object") {
+        const record = entry as Record<string, unknown>;
+        const address = [record.address, record.participant, record.wallet]
+          .find((value) => isValidStellarAddress(value));
+        if (typeof address !== "string") return null;
+        const hasCounts =
+          firstBigInt(record, ["confirmed_checkins", "confirmed"]) !== null;
+        return hasCounts
+          ? parseParticipant(address, record)
+          : fetchParticipant(id, address);
+      }
+      return null;
     }),
   );
+  return people.filter((p): p is LiveParticipant => p !== null);
 }
 
 export async function fetchCheckin(
@@ -429,7 +618,7 @@ export async function sendContractCall(opts: {
   if (got.status !== "SUCCESS") {
     throw new LiveError(
       got.status === "FAILED"
-        ? `The transaction failed on testnet. No stake moved. Transaction ${sent.hash} is on the explorer if you want to check it.`
+        ? `The transaction failed on testnet. No stake moved. If lots of people are joining at the same time, wait a few seconds and try again. Transaction ${sent.hash} is on the explorer if you want to check it.`
         : `The network has not confirmed this yet. Check transaction ${sent.hash} on the explorer before trying again, so you do not pay twice.`,
     );
   }
@@ -450,7 +639,6 @@ export interface CreateLiveParams {
   periodSecs: number;
   numPeriods: number;
   requiredCheckins: number;
-  maxParticipants: number;
   mode: LiveMode;
 }
 
@@ -476,12 +664,10 @@ export async function createLiveChallenge(
     params.numPeriods > 366 ||
     params.periodSecs * params.numPeriods > 90 * 86400 ||
     params.requiredCheckins < 1 ||
-    params.requiredCheckins > params.numPeriods ||
-    params.maxParticipants < 2 ||
-    params.maxParticipants > 50
+    params.requiredCheckins > params.numPeriods
   ) {
     throw new LiveError(
-      "Those challenge settings are not allowed. Check the referee address, stake, start time, periods and player limit.",
+      "Those challenge settings are not allowed. Check the referee address, stake, start time and periods.",
     );
   }
   // No asset argument: the staking asset (testnet XLM) is fixed in
@@ -499,7 +685,8 @@ export async function createLiveChallenge(
       u64(params.periodSecs),
       u32(params.numPeriods),
       u32(params.requiredCheckins),
-      u32(params.maxParticipants),
+      // No participant cap argument: there is no limit on how many
+      // can join before the start.
       // SettlementMode is a contract enum: Split 0, Charity 1 (u32).
       u32(params.mode === "charity" ? 1 : 0),
     ],
@@ -578,8 +765,27 @@ export const markFailedLive = (
     ...hooks,
   });
 
+/**
+ * Finalize settlement after the end. This fixes who finished and
+ * what each finisher can claim; it does not pay finishers directly.
+ * Charity money is routed by the contract at finalize time.
+ * Anyone can trigger it.
+ */
 export const settleLive = (id: bigint, caller: string, hooks?: Hooks) =>
   sendContractCall({ from: caller, fn: "settle", args: [u64(id)], ...hooks });
+
+/**
+ * Claim your own money: a finisher payout after settlement, or a
+ * full stake refund after the creator cancels before the start.
+ * The participant signs, so nobody can claim for someone else.
+ */
+export const claimLive = (id: bigint, participant: string, hooks?: Hooks) =>
+  sendContractCall({
+    from: participant,
+    fn: "claim",
+    args: [u64(id), addr(participant)],
+    ...hooks,
+  });
 
 export const leaveLive = (id: bigint, participant: string, hooks?: Hooks) =>
   sendContractCall({

@@ -51,7 +51,7 @@ function validParticipant(raw: unknown, durationDays: number): Participant | nul
     const cell = rawDays[i];
     return CELL_STATUSES.includes(cell as CellStatus) ? (cell as CellStatus) : "upcoming";
   });
-  return { id, name, addressLabel: "Demo player", status, days };
+  return { id, name, addressLabel: "Demo player", status, days, claimed: raw.claimed === true };
 }
 
 function validCheckin(raw: unknown, participantIds: Set<string>, durationDays: number): Checkin | null {
@@ -110,13 +110,15 @@ function validChallenge(raw: unknown): Challenge | null {
     typeof raw.startAt === "string" && !Number.isNaN(Date.parse(raw.startAt))
       ? new Date(raw.startAt).toISOString()
       : undefined;
+  // No participant cap in the demo either. This high bound only
+  // keeps a corrupted local store from hanging this browser.
   const participants = (Array.isArray(raw.participants) ? raw.participants : [])
-    .slice(0, 200)
+    .slice(0, 10000)
     .map((p) => validParticipant(p, durationDays))
     .filter((p): p is Participant => p !== null);
   const participantIds = new Set(participants.map((p) => p.id));
   const checkins = (Array.isArray(raw.checkins) ? raw.checkins : [])
-    .slice(0, 1000)
+    .slice(0, 50000)
     .map((ci) => validCheckin(ci, participantIds, durationDays))
     .filter((ci): ci is Checkin => ci !== null);
   return {

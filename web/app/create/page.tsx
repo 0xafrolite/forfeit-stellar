@@ -58,7 +58,6 @@ export default function CreatePage() {
   const [stake, setStake] = useState("20");
   const [duration, setDuration] = useState("7");
   const [periodSecs, setPeriodSecs] = useState("86400");
-  const [maxParticipants, setMaxParticipants] = useState("10");
   const [startAt, setStartAt] = useState(() => toLocalInputValue(defaultStart()));
   const [required, setRequired] = useState("7");
   const [refereeName, setRefereeName] = useState("");
@@ -117,9 +116,6 @@ export default function CreatePage() {
         ? "Required check-ins can't exceed the number of periods."
         : "Required check-ins can't exceed the number of days.";
     if (live) {
-      const max = Number(maxParticipants);
-      if (!Number.isInteger(max) || max < 2 || max > 50)
-        e.maxParticipants = "Player limit must be a whole number, 2 to 50.";
       if (!isValidStellarAddress(refereeAddress.trim()))
         e.refereeAddress =
           "Enter the referee's Stellar wallet address. It starts with G, has 56 characters, and only that wallet can approve proof.";
@@ -191,7 +187,6 @@ export default function CreatePage() {
           periodSecs: period,
           numPeriods: periods,
           requiredCheckins: Number(required),
-          maxParticipants: Number(maxParticipants),
           mode,
         },
         { onStage: (s) => setStage(s) },
@@ -462,23 +457,6 @@ export default function CreatePage() {
             {fieldError("required")}
           </div>
 
-          {live && (
-            <div className="field">
-              <label htmlFor="maxParticipants">Player limit</label>
-              <input
-                id="maxParticipants"
-                inputMode="numeric"
-                placeholder="10"
-                maxLength={2}
-                value={maxParticipants}
-                onChange={(e) => setMaxParticipants(e.target.value)}
-                aria-invalid={!!errors.maxParticipants}
-                aria-describedby={errors.maxParticipants ? "err-maxParticipants" : undefined}
-              />
-              {fieldError("maxParticipants")}
-            </div>
-          )}
-
           {!live && (
             <div className="field">
               <label htmlFor="refereeName">
@@ -603,7 +581,8 @@ export default function CreatePage() {
 
           <div className="field full">
             <p className="hint">
-              Charity money always goes to the Forfeit charity pool, one
+              There is no limit on how many can join before the challenge
+              starts. Charity money always goes to the Forfeit charity pool, one
               public wallet that anyone can track. It is shown in the footer
               of this site. Nobody creating or joining a challenge can change
               where it goes. Proof photos are only shared with the referee

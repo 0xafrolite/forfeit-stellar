@@ -12,9 +12,9 @@ export function statusBadge(c: Challenge, now: Date = new Date()) {
   if (group === "upcoming") return <span className="pill pill-pending">Upcoming</span>;
   if (group === "ended") {
     return c.status === "settled" ? (
-      <span className="pill pill-finished">Ended, winners paid</span>
+      <span className="pill pill-finished">Ended, winners claim their payout</span>
     ) : (
-      <span className="pill pill-live">Ended, ready to pay out</span>
+      <span className="pill pill-live">Ended, ready to finalize payouts</span>
     );
   }
   return (

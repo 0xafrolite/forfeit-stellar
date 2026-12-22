@@ -39,6 +39,8 @@ export interface Participant {
   status: ParticipantStatus;
   /** One cell per challenge day, index 0 = day 1. */
   days: CellStatus[];
+  /** Demo only: true once this finisher has claimed their payout. */
+  claimed?: boolean;
 }
 
 export interface Challenge {
@@ -121,6 +123,8 @@ export function finishersOf(challenge: Challenge): Participant[] {
 
 export interface PayoutRow {
   recipient: string;
+  /** Demo participant id, when the row is a person. */
+  participantId?: string;
   kind: "finisher" | "failed" | "charity";
   stroops: bigint;
   note: string;
@@ -136,7 +140,9 @@ export interface Settlement {
 }
 
 /**
- * Settlement maths, mirroring the contract's `settle`:
+ * Settlement maths, mirroring the contract. `settle` finalizes who
+ * finished and what each finisher can claim; winners then claim
+ * their own payout, so finalizing never pays finishers directly:
  * - Split mode: finishers split the whole pot equally (integer division);
  *   the remainder ("dust") goes to charity so nothing strands in escrow.
  * - Charity mode: finishers get their own stake back; forfeited stakes go to charity.
@@ -169,6 +175,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
     for (const f of finishers) {
       rows.push({
         recipient: f.name,
+        participantId: f.id,
         kind: "finisher",
         stroops: each,
         note:
@@ -190,6 +197,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
     for (const f of finishers) {
       rows.push({
         recipient: f.name,
+        participantId: f.id,
         kind: "finisher",
         stroops: stake,
         note: "Gets their money back",
@@ -210,6 +218,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
     if (p.status === "failed") {
       rows.push({
         recipient: p.name,
+        participantId: p.id,
         kind: "failed",
         stroops: 0n,
         note: "Failed, money lost",

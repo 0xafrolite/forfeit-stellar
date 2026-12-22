@@ -9,6 +9,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, ShareButton } from "./ui";
 import {
+  ListControls,
+  PAGE_SIZE,
+  matchesQuery,
+  pageCountFor,
+  usePagedList,
+} from "./Pagination";
+import {
   formatFileSize,
   formatXlmApprox,
   formatXlmExact,
@@ -17,15 +24,18 @@ import {
 } from "../lib/forfeit";
 import {
   cancelLive,
+  claimLive,
   confirmLiveCheckin,
   explorerAccount,
   explorerContract,
   explorerTx,
   fetchBalanceStroops,
   fetchCheckin,
+  fetchClaimable,
   fetchContractAsset,
   fetchLiveChallenge,
-  fetchParticipants,
+  fetchParticipant,
+  fetchParticipantsPage,
   fundWithFriendbot,
   joinLive,
   leaveLive,
@@ -40,7 +50,12 @@ import {
   type LiveParticipant,
 } from "../lib/live";
 import { connectWallet, shortAddress, useWallet, WalletError } from "../lib/wallet";
-import { checkProofFile, cleanText, safeFileName } from "../lib/validate";
+import {
+  checkProofFile,
+  cleanText,
+  isValidStellarAddress,
+  safeFileName,
+} from "../lib/validate";
 import { formatExact } from "../lib/time";
 
 type Stage = "" | "simulating" | "signing" | "submitting" | "confirming";
@@ -55,6 +70,21 @@ const STAGE_COPY: Record<Exclude<Stage, "">, string> = {
 interface TxNote {
   label: string;
   hash: string;
+}
+
+interface QueueRow {
+  participant: LiveParticipant;
+  period: number;
+  checkin: LiveCheckin;
+}
+
+/** Periods that have started, so can hold a check-in. */
+function elapsedPeriods(challenge: LiveChallengeData, nowSec: number): number {
+  if (nowSec < challenge.startTime) return 0;
+  return Math.min(
+    challenge.numPeriods,
+    Math.floor((nowSec - challenge.startTime) / challenge.periodSecs) + 1,
+  );
 }
 
 function periodLabel(challenge: LiveChallengeData): string {
@@ -77,7 +107,21 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   }, [idText]);
 
   const [challenge, setChallenge] = useState<LiveChallengeData | null>(null);
+  // Only one page of participants is ever held for the list: there
+  // is no participant cap, so the full list is never fetched or
+  // rendered at once. The connected wallet and address search use
+  // direct single-participant lookups instead.
   const [participants, setParticipants] = useState<LiveParticipant[]>([]);
+  const [participantPage, setParticipantPage] = useState(1);
+  const [participantQuery, setParticipantQuery] = useState("");
+  const [searchHit, setSearchHit] = useState<LiveParticipant | null>(null);
+  const [searchLooking, setSearchLooking] = useState(false);
+  const [listLoading, setListLoading] = useState(false);
+  const [myEntry, setMyEntry] = useState<LiveParticipant | null>(null);
+  const [claimableStroops, setClaimableStroops] = useState<bigint | null>(null);
+  const [queueRows, setQueueRows] = useState<QueueRow[]>([]);
+  const [queueLoading, setQueueLoading] = useState(false);
+  const [queueError, setQueueError] = useState("");
   const [checkins, setCheckins] = useState<Record<string, LiveCheckin | null>>({});
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -98,6 +142,16 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   const [proofPreview, setProofPreview] = useState("");
   const [proofError, setProofError] = useState("");
   const previewRef = useRef("");
+  const pageRef = useRef(1);
+  const loadedPageRef = useRef(1);
+  const queryRef = useRef("");
+  const walletAddress = wallet?.address ?? "";
+
+  // Referee queue rows are already collected; paging and search
+  // over them is client-side, 10 at a time.
+  const queueList = usePagedList(queueRows, (row) => [
+    row.participant.address,
+  ]);
 
   useEffect(() => {
     const timer = window.setInterval(
@@ -113,6 +167,90 @@ export default function LiveChallenge({ idText }: { idText: string }) {
     };
   }, []);
 
+  /**
+   * Check-in state for a bounded set of people (one list page, the
+   * queue, the connected wallet). Only periods that have started
+   * can hold a check-in, and reads run 8 at a time.
+   */
+  const loadCheckins = useCallback(
+    async (
+      data: LiveChallengeData,
+      people: LiveParticipant[],
+    ): Promise<Record<string, LiveCheckin | null>> => {
+      if (id === null) return {};
+      const elapsed = elapsedPeriods(data, Math.floor(Date.now() / 1000));
+      const unique = [...new Map(people.map((person) => [person.address, person])).values()];
+      const jobs = unique.flatMap((person) =>
+        Array.from({ length: elapsed }, (_, period) => ({ person, period })),
+      );
+      const entries: Record<string, LiveCheckin | null> = {};
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < jobs.length) {
+          const job = jobs[cursor++];
+          try {
+            entries[`${job.person.address}:${job.period}`] = await fetchCheckin(
+              id,
+              job.person.address,
+              job.period,
+            );
+          } catch {
+            entries[`${job.person.address}:${job.period}`] = null;
+          }
+        }
+      };
+      await Promise.all(
+        Array.from({ length: Math.min(8, jobs.length) }, () => worker()),
+      );
+      return entries;
+    },
+    [id],
+  );
+
+  /**
+   * Collect waiting proof for the referee queue. The contract has
+   * no pending-proof list in the expected ABI, so this scans
+   * participants in bounded pages of 25 and stops as soon as every
+   * waiting proof the challenge reports has been found. Worst case
+   * (waiting proof from the last players) is a full scan, but each
+   * request stays bounded and only 10 rows render at a time. Only
+   * players whose record says proof is waiting get check-in reads.
+   */
+  const loadQueue = useCallback(
+    async (
+      data: LiveChallengeData,
+    ): Promise<{ rows: QueueRow[]; entries: Record<string, LiveCheckin | null> }> => {
+      if (id === null || data.pendingCheckins === 0) {
+        return { rows: [], entries: {} };
+      }
+      const rows: QueueRow[] = [];
+      const entries: Record<string, LiveCheckin | null> = {};
+      const scanPageSize = 25;
+      for (
+        let start = 0;
+        start < data.participantCount && rows.length < data.pendingCheckins;
+        start += scanPageSize
+      ) {
+        const people = await fetchParticipantsPage(id, start, scanPageSize);
+        if (people.length === 0) break;
+        const waiting = people.filter((person) => person.pendingCheckins > 0);
+        if (waiting.length === 0) continue;
+        const found = await loadCheckins(data, waiting);
+        Object.assign(entries, found);
+        for (const person of waiting) {
+          for (let period = 0; period < data.numPeriods; period++) {
+            const checkin = found[`${person.address}:${period}`];
+            if (checkin?.status === "pending") {
+              rows.push({ participant: person, period, checkin });
+            }
+          }
+        }
+      }
+      return { rows, entries };
+    },
+    [id, loadCheckins],
+  );
+
   const refresh = useCallback(async () => {
     if (id === null) {
       setLoading(false);
@@ -120,51 +258,57 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       return;
     }
     try {
-      const [data, people, asset] = await Promise.all([
+      const [data, asset] = await Promise.all([
         fetchLiveChallenge(id),
-        fetchParticipants(id),
         fetchContractAsset(),
       ]);
       setContractAsset(asset);
       setChallenge(data);
-      setParticipants(people);
       setLoadError("");
-      // Load check-in state for every player and period so the grid
-      // and the referee panel show real contract state.
-      const entries: Record<string, LiveCheckin | null> = {};
-      // Only periods that have started can hold a check-in. Fetching
-      // every future period for every player would hammer the RPC
-      // (50 players x 366 periods) for guaranteed empty answers.
-      const now = Math.floor(Date.now() / 1000);
-      const elapsed =
-        now < data.startTime
-          ? 0
-          : Math.min(
-              data.numPeriods,
-              Math.floor((now - data.startTime) / data.periodSecs) + 1,
-            );
-      const jobs = people.flatMap((p) =>
-        Array.from({ length: elapsed }, (_, period) => ({ p, period })),
-      );
-      let cursor = 0;
-      const worker = async () => {
-        while (cursor < jobs.length) {
-          const job = jobs[cursor++];
-          try {
-            entries[`${job.p.address}:${job.period}`] = await fetchCheckin(
+      const searchingAddress = isValidStellarAddress(queryRef.current.trim());
+      const [pagePeople, mine] = await Promise.all([
+        searchingAddress
+          ? Promise.resolve<LiveParticipant[]>([])
+          : fetchParticipantsPage(
               id,
-              job.p.address,
-              job.period,
-            );
-          } catch {
-            entries[`${job.p.address}:${job.period}`] = null;
-          }
-        }
-      };
-      await Promise.all(
-        Array.from({ length: Math.min(8, jobs.length) }, () => worker()),
+              (pageRef.current - 1) * PAGE_SIZE,
+              PAGE_SIZE,
+            ),
+        walletAddress
+          ? fetchParticipant(id, walletAddress).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (!searchingAddress) {
+        setParticipants(pagePeople);
+        loadedPageRef.current = pageRef.current;
+      }
+      setMyEntry(mine);
+      setClaimableStroops(
+        mine && data.status !== "open"
+          ? await fetchClaimable(id, walletAddress)
+          : null,
       );
-      setCheckins(entries);
+      setQueueLoading(data.pendingCheckins > 0);
+      setQueueError("");
+      let queue: { rows: QueueRow[]; entries: Record<string, LiveCheckin | null> } = {
+        rows: [],
+        entries: {},
+      };
+      try {
+        queue = await loadQueue(data);
+        setQueueRows(queue.rows);
+      } catch {
+        setQueueError(
+          "We could not load all waiting proof from the network. The count above is from the contract. Refresh to try again.",
+        );
+      } finally {
+        setQueueLoading(false);
+      }
+      const entries = await loadCheckins(data, [
+        ...pagePeople,
+        ...(mine ? [mine] : []),
+      ]);
+      setCheckins((prev) => ({ ...prev, ...queue.entries, ...entries }));
     } catch (err) {
       setLoadError(
         err instanceof LiveError
@@ -174,11 +318,93 @@ export default function LiveChallenge({ idText }: { idText: string }) {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, loadCheckins, loadQueue, walletAddress]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  /** Load one list page from the contract. Search resets to page 1. */
+  const loadParticipantPage = useCallback(
+    async (page: number) => {
+      if (id === null || !challenge) return;
+      pageRef.current = page;
+      setParticipantPage(page);
+      setListLoading(true);
+      try {
+        const people = await fetchParticipantsPage(
+          id,
+          (page - 1) * PAGE_SIZE,
+          PAGE_SIZE,
+        );
+        setParticipants(people);
+        loadedPageRef.current = page;
+        const entries = await loadCheckins(challenge, people);
+        setCheckins((prev) => ({ ...prev, ...entries }));
+      } catch (err) {
+        setActionError(
+          err instanceof LiveError
+            ? err.message
+            : "We could not load that page of participants. Try again.",
+        );
+      } finally {
+        setListLoading(false);
+      }
+    },
+    [challenge, id, loadCheckins],
+  );
+
+  function onParticipantQuery(next: string) {
+    queryRef.current = next;
+    setParticipantQuery(next);
+    setSearchHit(null);
+    // Search always returns to page 1. Reload page 1 when the rows
+    // in hand came from another page, for example after clearing a
+    // full-address lookup made from page 3.
+    if (loadedPageRef.current !== 1 && !isValidStellarAddress(next.trim())) {
+      void loadParticipantPage(1);
+    } else {
+      pageRef.current = 1;
+      setParticipantPage(1);
+    }
+  }
+
+  // A full wallet address in search is a direct contract lookup, so
+  // anyone can be found without paging through the whole challenge.
+  // A partial search only checks the players on the current page,
+  // and the hint under the search box says so plainly.
+  useEffect(() => {
+    const query = participantQuery.trim();
+    if (id === null || !challenge || !isValidStellarAddress(query)) {
+      setSearchLooking(false);
+      return;
+    }
+    let cancelled = false;
+    setSearchLooking(true);
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const hit = await fetchParticipant(id, query);
+          if (cancelled) return;
+          setSearchHit(hit);
+          if (hit) {
+            const entries = await loadCheckins(challenge, [hit]);
+            if (!cancelled) {
+              setCheckins((prev) => ({ ...prev, ...entries }));
+            }
+          }
+        } catch {
+          if (!cancelled) setSearchHit(null);
+        } finally {
+          if (!cancelled) setSearchLooking(false);
+        }
+      })();
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [challenge, id, loadCheckins, participantQuery]);
 
   // Arriving from the create page: ?created=<tx hash>. Only a plain
   // 64 character hex hash is ever shown or linked.
@@ -317,7 +543,6 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   const me = wallet?.address ?? "";
   const isCreator = me !== "" && me === c.creator;
   const isReferee = me !== "" && me === c.referee;
-  const myEntry = participants.find((p) => p.address === me);
   const started = nowSec >= c.startTime;
   const ended = nowSec >= c.endTime;
   const currentPeriod = started && !ended
@@ -325,35 +550,99 @@ export default function LiveChallenge({ idText }: { idText: string }) {
     : -1;
   const myCheckinNow =
     currentPeriod >= 0 && me ? checkins[`${me}:${currentPeriod}`] : null;
+  // No participant cap: joining only needs the challenge to be open,
+  // not started, and the wallet to not be in already or the referee.
   const canJoin =
-    c.status === "open" && !started && !myEntry && !isReferee &&
-    participants.length < c.maxParticipants;
+    c.status === "open" && !started && !myEntry && !isReferee;
   const canCheckin =
     c.status === "open" && started && !ended && !!myEntry && !myEntry.failed &&
     (!myCheckinNow || myCheckinNow.status === "rejected");
-  const pending = participants.flatMap((p) =>
-    Array.from({ length: c.numPeriods }, (_, period) => ({
-      participant: p,
-      period,
-      checkin: checkins[`${p.address}:${period}`],
-    })).filter((row) => row.checkin?.status === "pending"),
-  );
-  const finishers = participants.filter(
-    (p) => !p.failed && p.confirmedCheckins >= c.requiredCheckins,
-  );
+  const participantTotal = Math.max(c.participantCount, participants.length);
+  const query = participantQuery.trim();
+  const searchingAddress = isValidStellarAddress(query);
+  const searching = query !== "";
+  // Display rows: a direct address lookup, a partial search of the
+  // current page only, or the current contract page.
+  const displayParticipants = searchingAddress
+    ? searchHit
+      ? [searchHit]
+      : []
+    : searching
+      ? participants.filter((person) =>
+          matchesQuery(query, [person.address]),
+        )
+      : participants;
+  const listTotal = searchingAddress
+    ? displayParticipants.length
+    : searching
+      ? displayParticipants.length
+      : participantTotal;
+  const listUnfilteredTotal = searching && !searchingAddress
+    ? participants.length
+    : participantTotal;
+  const listFrom = searching
+    ? displayParticipants.length === 0
+      ? 0
+      : 1
+    : participantTotal === 0
+      ? 0
+      : (participantPage - 1) * PAGE_SIZE + 1;
+  const listTo = searching
+    ? displayParticipants.length
+    : Math.min(participantTotal, participantPage * PAGE_SIZE);
+  const listTotalPages = searching
+    ? 1
+    : pageCountFor(participantTotal);
+
+  // Settlement display amounts. Contract settlement fields are read
+  // defensively in live.ts; when a figure is missing it is computed
+  // from the pot, stake and finisher count instead.
+  const finisherCount = c.finisherCount;
+  const shareStroops =
+    c.shareStroops ??
+    (c.mode === "charity"
+      ? c.stakeStroops
+      : finisherCount !== null && finisherCount > 0
+        ? c.potStroops / BigInt(finisherCount)
+        : null);
+  const charityStroops =
+    c.charityStroops ??
+    (finisherCount === null
+      ? null
+      : finisherCount === 0
+        ? c.potStroops
+        : c.mode === "split" && shareStroops !== null
+          ? c.potStroops - shareStroops * BigInt(finisherCount)
+          : c.potStroops - c.stakeStroops * BigInt(finisherCount));
+  const iAmFinisher =
+    !!myEntry && !myEntry.failed &&
+    (myEntry.finisher || myEntry.confirmedCheckins >= c.requiredCheckins);
+  const claimStroops =
+    claimableStroops !== null && claimableStroops > 0n
+      ? claimableStroops
+      : (myEntry?.claimStroops ??
+        (c.status === "cancelled" ? c.stakeStroops : shareStroops));
+  const canClaimPayout =
+    c.status === "settled" && iAmFinisher && !!myEntry && !myEntry.claimed;
+  const canClaimRefund =
+    c.status === "cancelled" && !!myEntry && !myEntry.claimed;
+  const alreadyClaimed =
+    (c.status === "settled" || c.status === "cancelled") &&
+    !!myEntry && myEntry.claimed;
+  const claimNotes = txNotes.filter((note) => note.label.startsWith("Claim"));
   const lowBalance =
     wallet !== null && balance !== null && balance < c.stakeStroops + 10_000_000n;
   const busy = busyAction !== "";
 
   const statusCopy =
     c.status === "settled"
-      ? "Ended, winners paid"
+      ? "Ended, winners claim their payout"
       : c.status === "cancelled"
-        ? "Cancelled, everyone refunded"
+        ? "Cancelled, claim your refund"
         : !started
           ? "Joining open"
           : ended
-            ? "Ended, ready to pay out"
+            ? "Ended, ready to finalize payouts"
             : `Live, ${periodLabel(c)} ${currentPeriod + 1} of ${c.numPeriods}`;
 
   return (
@@ -434,7 +723,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
               {formatXlmApprox(c.potStroops)} <span className="unit">XLM</span>
             </div>
             <div className="stat-sub">
-              from {participants.length} of {c.maxParticipants} players
+              from {participantTotal} player{participantTotal === 1 ? "" : "s"}
             </div>
           </div>
           <div className="stat-card">
@@ -569,11 +858,36 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       <section className="panel streak-panel" aria-labelledby="live-players-heading">
         <h2 id="live-players-heading">Players and check-ins</h2>
         <p className="panel-lede">
-          Read live from the contract. Each box is one{" "}
+          Read live from the contract, 10 players at a time. There is no
+          limit on how many can join. Each box is one{" "}
           {c.periodSecs === 86400 ? "day" : "period"}.
         </p>
-        {participants.length === 0 ? (
+        <ListControls
+          idPrefix="live-participants"
+          label="participants"
+          query={participantQuery}
+          onQueryChange={onParticipantQuery}
+          page={participantPage}
+          totalPages={listTotalPages}
+          onPageChange={(page) => void loadParticipantPage(page)}
+          total={listTotal}
+          unfilteredTotal={listUnfilteredTotal}
+          from={listFrom}
+          to={listTo}
+          searchLabel="Search participants"
+          searchPlaceholder="Search by wallet address"
+          hint="Paste a full wallet address to look up anyone in this challenge. A shorter search only checks the players on this page."
+        />
+        {listLoading || searchLooking ? (
+          <p className="notice" role="status">Loading participants from the network...</p>
+        ) : participantTotal === 0 ? (
           <p className="notice">Nobody has joined yet. Join below to start the pot.</p>
+        ) : displayParticipants.length === 0 ? (
+          <p className="notice">
+            {searchingAddress
+              ? "No participant with that wallet address has joined this challenge."
+              : "No participants on this page match your search. Paste a full wallet address to look up anyone, or clear the search."}
+          </p>
         ) : (
           <div className="grid-wrap">
             <table className="streak">
@@ -590,7 +904,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                 </tr>
               </thead>
               <tbody>
-                {participants.map((p) => (
+                {displayParticipants.map((p) => (
                   <tr key={p.address}>
                     <td className="participant-col">
                       <span className="participant-id">
@@ -609,7 +923,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                             <span className={`status-text${p.failed ? " status-failed" : ""}`}>
                               {p.failed
                                 ? "failed"
-                                : p.confirmedCheckins >= c.requiredCheckins
+                                : p.finisher || p.confirmedCheckins >= c.requiredCheckins
                                   ? "finished"
                                   : "active"}
                             </span>
@@ -666,11 +980,12 @@ export default function LiveChallenge({ idText }: { idText: string }) {
         <section className="panel" aria-labelledby="live-join-heading">
           <h2 id="live-join-heading">Join this challenge</h2>
           <p className="panel-lede">
-            Put in {formatXlmExact(c.stakeStroops)} testnet XLM to join. Your
-            wallet will show the exact transaction before you sign. The money
-            is held by the contract until the challenge ends. Joining closes
-            when the challenge starts, {formatExact(new Date(c.startTime * 1000))}.
-            The referee cannot join.
+            Put in {formatXlmExact(c.stakeStroops)} testnet XLM to join. There
+            is no limit on how many can join. Your wallet will show the exact
+            transaction before you sign. The money is held by the contract
+            until the challenge ends. Joining closes when the challenge
+            starts, {formatExact(new Date(c.startTime * 1000))}. The referee
+            cannot join.
           </p>
           {myEntry ? (
             <>
@@ -697,8 +1012,6 @@ export default function LiveChallenge({ idText }: { idText: string }) {
             </>
           ) : isReferee ? (
             <p className="notice">You are the referee, so you cannot join this challenge.</p>
-          ) : participants.length >= c.maxParticipants ? (
-            <p className="notice">This challenge is full.</p>
           ) : !wallet ? (
             <button type="button" className="btn btn-primary" onClick={onConnect}>
               Connect wallet to join
@@ -731,13 +1044,13 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                   void runAction(
                     "Cancelled challenge",
                     (hooks) => cancelLive(id, wallet!.address, hooks),
-                    "Challenge cancelled. Everyone who joined was refunded in full.",
+                    "Challenge cancelled. Everyone who joined can claim a full refund on this page.",
                   )
                 }
               >
-                Cancel challenge and refund everyone
+                Cancel challenge
               </button>
-              <span className="hint">Creator only, before it starts.</span>
+              <span className="hint">Creator only, before it starts. Everyone who joined then claims their stake back in full.</span>
             </div>
           )}
         </section>
@@ -872,10 +1185,40 @@ export default function LiveChallenge({ idText }: { idText: string }) {
             ? "You are the referee. Your connected wallet matches the referee address set at creation. Approve or reject the proof below. Your wallet signs each decision."
             : `Referee: ${shortAddress(c.referee)}. Connect that wallet to judge proof. Your current wallet does not get referee controls, and the contract would reject a decision signed by any other wallet.`}
         </p>
-        {pending.length === 0 ? (
+        {c.pendingCheckins === 0 ? (
           <p className="notice">No proof waiting. The referee can relax for now.</p>
+        ) : queueLoading ? (
+          <p className="notice" role="status">
+            Loading {c.pendingCheckins} waiting proof from the network...
+          </p>
         ) : (
-          pending.map((row) => (
+          <>
+          <ListControls
+            idPrefix="live-referee-queue"
+            label="proof items"
+            labelSingular="proof item"
+            query={queueList.query}
+            onQueryChange={queueList.setQuery}
+            page={queueList.page}
+            totalPages={queueList.totalPages}
+            onPageChange={queueList.setPage}
+            total={queueList.total}
+            unfilteredTotal={queueList.unfilteredTotal}
+            from={queueList.from}
+            to={queueList.to}
+            searchLabel="Search waiting proof"
+            searchPlaceholder="Search by wallet address"
+          />
+          {queueError && (
+            <p className="notice" role="alert">{queueError}</p>
+          )}
+          {queueList.pageItems.length === 0 ? (
+            <p className="notice">
+              {queueList.query.trim()
+                ? "No waiting proof matches your search. Clear the search to see it all."
+                : "Waiting proof could not be loaded. Refresh from the network to try again."}
+            </p>
+          ) : queueList.pageItems.map((row) => (
             <div key={`${row.participant.address}:${row.period}`} className="pending-item">
               <div>
                 <strong className="pending-who">
@@ -884,7 +1227,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                   {c.periodSecs === 86400 ? "Day" : "Period"} {row.period + 1}
                 </strong>
                 <p className="proof hash">
-                  Proof fingerprint: {row.checkin?.proofHashHex.slice(0, 24)}...
+                  Proof fingerprint: {row.checkin.proofHashHex.slice(0, 24)}...
                 </p>
                 <p className="proof">
                   Ask the player to show you the photo or link that matches
@@ -929,7 +1272,8 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                 </div>
               )}
             </div>
-          ))
+          ))}
+          </>
         )}
       </section>
 
@@ -940,11 +1284,106 @@ export default function LiveChallenge({ idText }: { idText: string }) {
             ? "Winners share the whole pot equally, including money from people who failed. Any small leftover goes to the charity pool."
             : "Winners get their money back. Money from people who failed goes to the Forfeit charity pool."}{" "}
           If nobody finishes, the whole pot goes to the Forfeit charity pool.
-          Payouts run on the contract, so nobody can forget or refuse to pay.
+          After the end, anyone finalizes the payouts, then each winner
+          claims their own money. Nobody can forget or refuse to pay,
+          because the contract holds the pot.
         </p>
-        {participants.length === 0 ? (
+        {(c.status === "settled" || c.status === "cancelled") && (
+          <div className="sim-controls">
+            {alreadyClaimed ? (
+              <p className="success" role="status">
+                You have already claimed
+                {claimStroops !== null
+                  ? ` ${formatXlmExact(claimStroops)} testnet XLM`
+                  : " your money"}
+                . Nothing more to do here.
+              </p>
+            ) : canClaimPayout || canClaimRefund ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy}
+                  onClick={() =>
+                    void runAction(
+                      canClaimRefund ? "Claim refund" : "Claim payout",
+                      (hooks) => claimLive(id, me, hooks),
+                      canClaimRefund
+                        ? "Refund claimed. Your stake is back in your wallet. The transaction link is below."
+                        : "Payout claimed. The money is in your wallet. The transaction link is below.",
+                    )
+                  }
+                >
+                  {busyAction.startsWith("Claim")
+                    ? "Claiming..."
+                    : canClaimRefund
+                      ? `Claim refund${claimStroops !== null ? ` of ${formatXlmExact(claimStroops)} testnet XLM` : ""}`
+                      : `Claim payout${claimStroops !== null ? ` of ${formatXlmExact(claimStroops)} testnet XLM` : ""}`}
+                </button>
+                <span className="hint">
+                  {canClaimRefund
+                    ? "This challenge was cancelled before it started, so your full stake is waiting for you to claim it."
+                    : "You finished. Your payout is waiting for you to claim it."}{" "}
+                  Your wallet shows the exact transaction before you sign.
+                </span>
+              </>
+            ) : !wallet ? (
+              <>
+                <button type="button" className="btn btn-primary" onClick={onConnect}>
+                  Connect wallet to claim
+                </button>
+                <span className="hint">
+                  {c.status === "cancelled"
+                    ? "Connect the wallet you joined with to claim your refund."
+                    : "Connect the wallet you finished with to claim your payout."}
+                </span>
+              </>
+            ) : c.status === "settled" && myEntry && !iAmFinisher ? (
+              <p className="notice" role="status">
+                This wallet did not finish, so there is no payout to claim.
+              </p>
+            ) : (
+              <p className="notice" role="status">
+                This wallet has nothing to claim in this challenge. Connect
+                the wallet you joined with.
+              </p>
+            )}
+          </div>
+        )}
+        {claimNotes.length > 0 && (
+          <ul className="tx-notes" aria-label="Your claim transactions">
+            {claimNotes.map((note) => (
+              <li key={note.hash}>
+                {note.label}:{" "}
+                <a
+                  className="hash"
+                  href={explorerTx(note.hash)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {note.hash.slice(0, 10)}...{note.hash.slice(-6)} on explorer
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        {participantTotal === 0 ? (
           <p className="notice">Nobody has put money in yet, so there is no pot.</p>
         ) : (
+          <>
+          <p className="hint">
+            Showing the same players as the list above, 10 at a time. Use
+            the search and page buttons there to find someone.
+            {c.status === "settled" && finisherCount !== null
+              ? ` ${finisherCount} finisher${finisherCount === 1 ? "" : "s"} can claim${shareStroops !== null && finisherCount > 0 ? ` ${formatXlmExact(shareStroops)} testnet XLM each` : ""}.`
+              : ""}
+            {c.status === "settled" && charityStroops !== null && charityStroops > 0n
+              ? ` The charity pool gets ${formatXlmExact(charityStroops)} testnet XLM.`
+              : ""}
+          </p>
+          {displayParticipants.length === 0 ? (
+            <p className="notice">No players match the search above.</p>
+          ) : (
           <div className="grid-wrap">
             <table className="payouts">
               <caption className="stat-label table-caption">Who is on track</caption>
@@ -956,7 +1395,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                 </tr>
               </thead>
               <tbody>
-                {participants.map((p) => {
+                {displayParticipants.map((p) => {
                   // Mirror the contract: pending proof counts as
                   // possibly confirmable, so a slow referee can never
                   // cause an unfair failure marking.
@@ -980,9 +1419,12 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                       <td className="amount">
                         {p.failed
                           ? "Failed"
-                          : p.confirmedCheckins >= c.requiredCheckins
+                          : p.finisher || p.confirmedCheckins >= c.requiredCheckins
                             ? "Finished"
                             : "Still in"}
+                        {p.claimed ? (
+                          <span className="pill pill-finished u-ml-3">Claimed</span>
+                        ) : null}
                         {canMarkFailed ? (
                           <>
                             {" "}
@@ -1016,31 +1458,41 @@ export default function LiveChallenge({ idText }: { idText: string }) {
               </tbody>
             </table>
           </div>
+          )}
+          </>
         )}
 
         {c.status === "open" && ended && c.pendingCheckins > 0 && (
           <p className="notice" role="status">
-            Payouts are waiting on the referee. {c.pendingCheckins} proof
+            Finalizing payouts is waiting on the referee. {c.pendingCheckins} proof
             {c.pendingCheckins === 1 ? " is" : "s are"} still unreviewed, so
-            payouts unlock as soon as the referee approves or rejects{" "}
+            finalizing unlocks as soon as the referee approves or rejects{" "}
             {c.pendingCheckins === 1 ? "it" : "them"}, or on{" "}
             {formatExact(new Date((c.endTime + 3 * 86400) * 1000))} at the
             latest (3 days after the end), whichever comes first. This
-            stops anyone paying out early and turning on-time proof into a
+            stops anyone finalizing early and turning on-time proof into a
             failure.
           </p>
         )}
         {c.status === "settled" && (
           <p className="success" role="status">
-            Winners paid by the contract. {finishers.length} finisher
-            {finishers.length === 1 ? "" : "s"} shared the outcome above.
+            Payouts are finalized.
+            {finisherCount !== null
+              ? ` ${finisherCount} finisher${finisherCount === 1 ? "" : "s"} can claim their payout on this page.`
+              : " Winners can claim their payout on this page."}
+            {charityStroops !== null && charityStroops > 0n
+              ? ` The charity pool gets ${formatXlmExact(charityStroops)} testnet XLM.`
+              : ""}
+            {c.claimedCount !== null && finisherCount !== null && finisherCount > 0
+              ? ` ${c.claimedCount} of ${finisherCount} winners have claimed so far.`
+              : ""}{" "}
             Check the contract on the explorer for every payment.
           </p>
         )}
         {c.status === "cancelled" && (
           <p className="notice" role="status">
             This challenge was cancelled before it started. Everyone who
-            joined was refunded in full.
+            joined can claim their stake back in full on this page.
           </p>
         )}
         {c.status === "open" && ended && (
@@ -1052,35 +1504,36 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                 disabled={busy}
                 onClick={() =>
                   void runAction(
-                    "Winners paid",
+                    "Payouts finalized",
                     (hooks) => settleLive(id, wallet.address, hooks),
-                    "Paid out. Winners and the charity pool received what the rules say.",
+                    "Payouts are finalized. Winners can now claim their payout on this page.",
                   )
                 }
               >
-                {busyAction === "Winners paid" ? "Paying out..." : "Pay out now"}
+                {busyAction === "Payouts finalized" ? "Finalizing..." : "Finalize payouts"}
               </button>
             ) : (
               <button type="button" className="btn btn-primary" onClick={onConnect}>
-                Connect wallet to pay out
+                Connect wallet to finalize payouts
               </button>
             )}
             <span className="hint">
-              Anyone can trigger payouts after the end. The contract decides
-              who gets what.
+              Anyone can finalize payouts after the end. The contract decides
+              who gets what, then each winner claims their own payout.
               {c.pendingCheckins > 0
-                ? ` ${c.pendingCheckins} proof still waiting for the referee, so payouts wait until the referee reviews it, or up to 3 days after the end.`
+                ? ` ${c.pendingCheckins} proof still waiting for the referee, so finalizing waits until the referee reviews it, or up to 3 days after the end.`
                 : ""}
             </span>
           </div>
         )}
         {c.status === "open" && !ended && (
           <p className="hint u-mt-4">
-            Payouts unlock after {formatExact(new Date(c.endTime * 1000))}.
+            Finalizing payouts unlocks after {formatExact(new Date(c.endTime * 1000))}.
+            Winners then claim their own payout.
             Players who can no longer reach {c.requiredCheckins} check-ins
             can be marked failed by anyone.
             {c.pendingCheckins > 0
-              ? ` ${c.pendingCheckins} proof is waiting for the referee. If it is still unreviewed at the end, payouts wait for the referee, up to 3 extra days.`
+              ? ` ${c.pendingCheckins} proof is waiting for the referee. If it is still unreviewed at the end, finalizing waits for the referee, up to 3 extra days.`
               : ""}
           </p>
         )}
