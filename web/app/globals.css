@@ -332,8 +332,8 @@ table.payouts tr.total td{font-weight:var(--weight-black);border-top:2px solid v
   .step,.card,.panel,.proof-card,.rep-card{padding:var(--s5)}
   .stats-grid{grid-template-columns:1fr 1fr;gap:var(--s3)}
   .pot-row{gap:var(--s4) var(--s6)}
-  .panel.streak-panel{padding:var(--s4) var(--s3)}
-  table.streak{border-spacing:3px}
+  .panel.streak-panel{padding:var(--s4) var(--s2)}
+  table.streak{border-spacing:2px}
   table.streak th.participant-col,table.streak td.participant-col{width:92px;max-width:92px}
   table.streak th.done-col,table.streak td.done-col{display:none}
   .cell{width:32px;height:32px}
