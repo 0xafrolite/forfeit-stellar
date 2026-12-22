@@ -55,6 +55,19 @@ export interface LiveListItem {
   trendingScore: number;
 }
 
+/**
+ * Scripted test challenges must never fill the public list. The E2E
+ * script deploys a fresh contract and titles its scenarios
+ * "E2E split ending", "E2E viral over-cap" and so on; when that
+ * contract becomes the live one, those spam titles are hidden here.
+ * Rule: a title starting with the word E2E (any case) is a scripted
+ * test challenge. Normal user titles are never hidden, and the API
+ * reports how many were hidden so the filter is not silent.
+ */
+export function isScriptedTestTitle(title: string): boolean {
+  return /^e2e\b/i.test(title.trim());
+}
+
 export interface DiscoveryResult {
   items: LiveListItem[];
   /** Challenges matching the filters, inside the scanned window. */
@@ -64,6 +77,8 @@ export interface DiscoveryResult {
   /** How many newest challenges were scanned. */
   scanned: number;
   counts: Record<DiscoveryGroup, number>;
+  /** Scripted E2E test challenges hidden from the public list. */
+  hiddenTestCount: number;
   page: number;
   pageSize: number;
   totalPages: number;
@@ -213,7 +228,9 @@ export async function listLiveChallenges(opts: {
   const pageSize = Math.min(50, Math.max(1, Math.trunc(opts.pageSize ?? 10) || 10));
   const q = (opts.q ?? "").trim().toLowerCase().slice(0, 120);
 
-  const { items: all, contractCount, at } = await windowCached(!!opts.refresh);
+  const { items: scannedItems, contractCount, at } = await windowCached(!!opts.refresh);
+  const all = scannedItems.filter((i) => !isScriptedTestTitle(i.title));
+  const hiddenTestCount = scannedItems.length - all.length;
 
   const counts: Record<DiscoveryGroup, number> = { active: 0, upcoming: 0, ended: 0 };
   for (const item of all) counts[item.group]++;
@@ -252,7 +269,8 @@ export async function listLiveChallenges(opts: {
     items,
     total,
     contractCount,
-    scanned: all.length,
+    scanned: scannedItems.length,
+    hiddenTestCount,
     counts,
     page,
     pageSize,

@@ -71,7 +71,24 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        // Page HTML must never be cached across deploys. We ship many
+        // times a day; a cached page points at code chunks from an
+        // old build that no longer exist, and the browser shows
+        // "This page could not load" (seen on a phone, 22 Dec 2026).
+        // Hashed static assets under /_next/static stay immutable,
+        // which is safe because their names change every build.
+        source: "/((?!_next/static|_next/image|favicon.ico|icon.svg).*)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "private, no-cache, no-store, max-age=0, must-revalidate",
+          },
+        ],
+      },
+    ];
   },
 };
 

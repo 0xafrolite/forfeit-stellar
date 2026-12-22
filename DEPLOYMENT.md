@@ -14,6 +14,15 @@ _Last updated: 22 Dec 2026, scale round (no participant cap, pull claims). Testn
 
 Daily code OCR checks, group proof feed, flagging with on-chain dispute reopen, proof type setting. Contract tests 42/42, proof check tests 39/39, E2E all scenarios pass including dispute scenario l (15 assertions). WASM 38,192 bytes.
 
+Public list cleanup (22 Dec 2026 evening): the six E2E scenario
+challenges on this contract (#1 to #6) are hidden from the public
+Challenges list by the discovery title filter. Seed challenges
+#7 "50 push ups daily", #8 "Wake up at 6am for 7 days" and
+#9 "Post one video daily" were created and joined by three testnet
+wallets each via `scripts/seed-live.mjs` (create txs ad7903cc,
+bced12cd, 2dffd579). Previous contract challenges open read-only as
+archived, for example `/live/8?contract=previous`.
+
 ## Stellar testnet, scale deploy (22 Dec 2026, superseded)
 
 Founder decision: no participant cap, viral challenges must work.

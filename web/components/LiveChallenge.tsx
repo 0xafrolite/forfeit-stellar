@@ -34,6 +34,7 @@ import {
   fetchCheckin,
   fetchClaimable,
   fetchContractAsset,
+  fetchArchivedChallenge,
   fetchLiveChallenge,
   fetchParticipant,
   fetchParticipantsPage,
@@ -124,6 +125,8 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   }, [idText]);
 
   const [challenge, setChallenge] = useState<LiveChallengeData | null>(null);
+  // A challenge from the previous contract version, read-only.
+  const [archived, setArchived] = useState<LiveChallengeData | null>(null);
   // Only one page of participants is ever held for the list: there
   // is no participant cap, so the full list is never fetched or
   // rendered at once. The connected wallet and address search use
@@ -302,6 +305,21 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       return;
     }
     try {
+      // Old invite links can ask for the previous contract explicitly
+      // with ?contract=previous, because challenge numbers restart on
+      // every contract version.
+      const wantsArchived =
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("contract") ===
+          "previous";
+      if (wantsArchived) {
+        const old = await fetchArchivedChallenge(id);
+        if (old) {
+          setArchived(old);
+          setLoadError("");
+          return;
+        }
+      }
       const [data, asset] = await Promise.all([
         fetchLiveChallenge(id),
         fetchContractAsset(),
@@ -354,11 +372,20 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       ]);
       setCheckins((prev) => ({ ...prev, ...queue.entries, ...entries }));
     } catch (err) {
-      setLoadError(
-        err instanceof LiveError
-          ? err.message
-          : "We could not read this challenge from Stellar testnet. Check your connection and try again.",
-      );
+      // Not on the current contract: it may be an old link from
+      // before a contract upgrade. Show it read-only as archived
+      // instead of a dead page.
+      const old = await fetchArchivedChallenge(id).catch(() => null);
+      if (old) {
+        setArchived(old);
+        setLoadError("");
+      } else {
+        setLoadError(
+          err instanceof LiveError
+            ? err.message
+            : "We could not read this challenge from Stellar testnet. Check your connection and try again.",
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -797,6 +824,35 @@ export default function LiveChallenge({ idText }: { idText: string }) {
     );
   }
 
+  if (archived && !challenge && id !== null) {
+    return (
+      <section className="hero">
+        <p className="eyebrow">Archived challenge</p>
+        <h1>{archived.title}</h1>
+        <p className="lede">
+          This challenge was created on the previous version of Forfeit
+          on Stellar testnet, so it is read-only here. Joining, check-ins
+          and payouts for it are closed in this app. New challenges run
+          on the current version.
+        </p>
+        <p>
+          Pot {formatXlmExact(archived.potStroops)} testnet XLM ·{" "}
+          {archived.participantCount} player
+          {archived.participantCount === 1 ? "" : "s"} · referee{" "}
+          {shortAddress(archived.referee)} · status {archived.status}
+        </p>
+        <div className="hero-ctas">
+          <Link href="/challenges" className="btn btn-primary">
+            See current challenges
+          </Link>
+          <Link href="/create?mode=live" className="btn btn-ghost">
+            Create a live challenge
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
   if (!challenge || id === null) {
     return (
       <section className="hero">
@@ -804,7 +860,14 @@ export default function LiveChallenge({ idText }: { idText: string }) {
         <h1>Challenge not found</h1>
         <p className="lede">{loadError || "That challenge does not exist on testnet."}</p>
         <div className="hero-ctas">
-          <Link href="/create?mode=live" className="btn btn-primary">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => window.location.reload()}
+          >
+            Reload this page
+          </button>
+          <Link href="/create?mode=live" className="btn btn-ghost">
             Create a live challenge
           </Link>
           <Link href="/challenges" className="btn btn-ghost">

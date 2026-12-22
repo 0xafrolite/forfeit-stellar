@@ -9,6 +9,15 @@
 export const TESTNET_CONTRACT =
   "CCW3XPV33HXSCXDM2YW4FHNT6K5JQKXCPPUEZWX6YMIESGFTPRPMALXQ";
 
+/**
+ * The previous testnet contract, kept read-only so old invite links
+ * (for example a challenge created before the 22 Dec 2026 dispute
+ * upgrade) open as an archived challenge instead of a dead page.
+ * Nothing new is created here and the app never writes to it.
+ */
+export const PREVIOUS_TESTNET_CONTRACT =
+  "CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX";
+
 const explorer = (kind: "contract" | "tx" | "account", id: string) =>
   `https://stellar.expert/explorer/testnet/${kind}/${id}`;
 

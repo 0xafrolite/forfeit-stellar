@@ -71,6 +71,14 @@
  * every scenario passes (or k is explicitly skipped). NEVER point this at mainnet: the network is
  * hardcoded to testnet below.
  *
+ * PUBLIC LIST WARNING: this script deploys a FRESH contract and its
+ * scenario challenges are titled "E2E ...". If that contract becomes
+ * the live site contract, the discovery API hides E2E titles from
+ * the public Challenges list, but the list will be empty until real
+ * challenges exist. Always run `node scripts/seed-live.mjs` after
+ * pointing the site at a fresh E2E contract so judges see proper
+ * challenge names, never spam test names.
+ *
  * Usage: node e2e.mjs [path-to-forfeit.wasm]
  */
 import { createHash, randomBytes } from 'node:crypto';

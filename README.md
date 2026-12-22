@@ -517,3 +517,28 @@ MIT (hackathon open-source submission).
   Physical challenges should use video. Photo max 5MB, video max 20MB.
 - Contract tests 42/42. Proof check tests 39/39. Testnet E2E all
   scenarios pass including dispute reopen and uphold.
+
+- Public list cleanup (22 Dec 2026, founder screenshots): scripted
+  test challenges titled "E2E ..." no longer show on the Challenges
+  page or in `/api/challenges` Latest/Trending. The discovery filter
+  hides any title starting with the word E2E and reports
+  `hiddenTestCount`; normal user titles are never hidden. Realistic
+  seed challenges were created on the current contract with
+  `node scripts/seed-live.mjs`: #7 "50 push ups daily" (5 XLM, starts
+  22 Dec 23:40 UTC, 7 days, split), #8 "Wake up at 6am for 7 days"
+  (10 XLM, starts 23 Dec 21:40 UTC, 7 days, split), #9 "Post one
+  video daily" (5 XLM, starts 25 Dec 21:40 UTC, 5 days, charity).
+  Creator plus two players joined each, so pots and player counts
+  are real testnet stakes. The contract stores a title only; the
+  one-line descriptions live in `scripts/seed-live.mjs`. Future E2E
+  runs deploy a fresh contract: never point the site at it without
+  the E2E filter and a fresh seed, or the public list fills with
+  spam test names again.
+- Old links after a contract upgrade open read-only as an archived
+  challenge (previous contract read, never written). Challenge
+  numbers restart per contract, so an old link can also ask for the
+  archive explicitly: `/live/8?contract=previous`.
+- Page HTML is served no-store so a phone never loads a cached page
+  pointing at code chunks from an old build ("This page could not
+  load" after frequent deploys). A plain error boundary with reload
+  covers any remaining render crash.

@@ -25,7 +25,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
-import { TESTNET_CONTRACT } from "./onchain";
+import { PREVIOUS_TESTNET_CONTRACT, TESTNET_CONTRACT } from "./onchain";
 import { signWithWallet, TESTNET_PASSPHRASE } from "./wallet";
 import { cleanText, isValidStellarAddress } from "./validate";
 
@@ -117,8 +117,8 @@ const u32 = (n: number) => nativeToScVal(n, { type: "u32" });
 const i128 = (n: bigint) => nativeToScVal(n, { type: "i128" });
 const str = (s: string) => nativeToScVal(s, { type: "string" });
 
-function contractCall(fn: string, args: xdr.ScVal[]) {
-  return new Contract(TESTNET_CONTRACT).call(fn, ...args);
+function contractCall(fn: string, args: xdr.ScVal[], contractId = TESTNET_CONTRACT) {
+  return new Contract(contractId).call(fn, ...args);
 }
 
 /** Map contract error codes (contracts/forfeit/src/lib.rs) to plain words. */
@@ -169,13 +169,17 @@ function plainError(raw: string): string {
   return "The network refused this. Nothing was sent or charged. Check the details and try again.";
 }
 
-async function simulateRead(fn: string, args: xdr.ScVal[]): Promise<unknown> {
+async function simulateRead(
+  fn: string,
+  args: xdr.ScVal[],
+  contractId = TESTNET_CONTRACT,
+): Promise<unknown> {
   const account = await server.getAccount(CHARITY_WALLET);
   const tx = new TransactionBuilder(account, {
     fee: BASE_FEE,
     networkPassphrase: NETWORK,
   })
-    .addOperation(contractCall(fn, args))
+    .addOperation(contractCall(fn, args, contractId))
     .setTimeout(60)
     .build();
   const sim = await server.simulateTransaction(tx);
@@ -301,6 +305,29 @@ export async function fetchLiveChallenge(id: bigint): Promise<LiveChallenge> {
   const raw = await simulateRead("get_challenge", [u64(id)]);
   if (!raw) throw new LiveError("That challenge does not exist on testnet.");
   return parseChallenge(id, raw);
+}
+
+/**
+ * Read a challenge from the previous testnet contract, read-only.
+ * Old invite links keep working as an archived view after a contract
+ * upgrade instead of showing a dead page. Returns null when the id
+ * does not exist there either. The app never writes to the old
+ * contract.
+ */
+export async function fetchArchivedChallenge(
+  id: bigint,
+): Promise<LiveChallenge | null> {
+  try {
+    const raw = await simulateRead(
+      "get_challenge",
+      [u64(id)],
+      PREVIOUS_TESTNET_CONTRACT,
+    );
+    if (!raw || typeof raw !== "object") return null;
+    return parseChallenge(id, raw);
+  } catch {
+    return null;
+  }
 }
 
 /**
