@@ -5,8 +5,10 @@
  * Funds throwaway testnet accounts via Friendbot, deploys the Soroban escrow
  * contract, then runs the full loop on-chain:
  *   create challenge -> 4 friends stake 20 XLM -> daily check-ins ->
- *   referee confirms -> 1 participant flakes -> mark_failed -> settle ->
- *   3 finishers split the 80 XLM pot (dust to the charity pool).
+ *   referee confirms -> 1 participant flakes -> mark_failed -> settle
+ *   (pays only the charity dust) -> 3 finishers claim their split of
+ *   the 80 XLM pot with claim(). There is no participant cap; settle
+ *   and cancel are O(1) and payouts are pull payments.
  *
  * Charity policy: the charity pool is the project public wallet, fixed in
  * the contract by the owner at deploy. Creators, participants and the
@@ -335,7 +337,6 @@ async function main() {
       u64(PERIOD_SECS),
       u32(3),
       u32(3),
-      u32(10),
       modeSplit(),
     ]),
     'create_challenge',
@@ -403,7 +404,20 @@ async function main() {
   const settle = await invoke(keys.creator, call(contractId, 'settle', [u64(challengeId)]), 'settle');
   record.txs.settle = settle.hash;
 
-  // Verify balances: finishers split 80 XLM, dust to charity pool, contract empty.
+  // Settle paid only the charity dust. Finishers pull their share.
+  record.txs.claims = {};
+  for (const p of players.filter((name) => name !== 'king')) {
+    const c = await invoke(
+      keys[p],
+      call(contractId, 'claim', [u64(challengeId), addr(keys[p].publicKey())]),
+      `claim ${p}`,
+    );
+    record.txs.claims[p] = c.hash;
+    log(`claim ${p} paid ${c.returnValue} stroops`);
+  }
+
+  // Verify balances: finishers claimed their split of 80 XLM, dust to
+  // charity pool at settle, contract empty.
   record.balancesAfterStroops = {};
   for (const r of [...players, 'charity']) {
     const bal = await xlmBalance(keys[r].publicKey(), keys.creator);
@@ -412,7 +426,7 @@ async function main() {
   }
   const contractBal = await xlmBalance(contractId, keys.creator);
   record.balancesAfterStroops.contract = String(contractBal);
-  log(`contract balance after settle: ${contractBal} stroops (expect 0)`);
+  log(`contract balance after settle and claims: ${contractBal} stroops (expect 0)`);
 
   const outFile = NET_NAME === 'testnet' ? 'deployment.json' : `deployment-${NET_NAME}.json`;
   writeFileSync(join(HERE, outFile), JSON.stringify(record, null, 2));

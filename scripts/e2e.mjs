@@ -5,21 +5,38 @@
  * Deploys a fresh contract (constructor fixes owner, charity pool wallet
  * and the native XLM SAC asset), then runs scripted scenarios with fresh
  * Friendbot accounts and short periods:
- *   a. Split ending: 4 stake, 3 finish, 1 flakes, exact shares, dust to
- *      charity, contract pot returns to baseline.
- *   b. Charity ending: finishers get stake back, forfeit to charity exact.
- *   c. Nobody finishes: whole pot to charity exact.
- *   d. Cancel before start: exact refunds to all.
- *   e. Leave before start: exact refund, then cancel refunds the rest.
+ *   a. Split ending: 4 stake, 3 finish, 1 flakes. Settle pays only the
+ *      charity dust; finishers pull exact shares with claim().
+ *   b. Charity ending: settle pays the forfeit to charity exact,
+ *      finishers claim their stake back exact.
+ *   c. Nobody finishes: settle pays the whole pot to charity exact,
+ *      claims are rejected.
+ *   d. Cancel before start: cancel pays nobody, every participant
+ *      claims an exact refund.
+ *   e. Leave before start: exact refund, then cancel plus refund claim
+ *      for who remains; the leaver cannot claim.
  *   f. Late join rejected.  g. Non-referee confirm rejected, referee works.
  *   h. Non-owner set_charity_wallet rejected, owner succeeds (same wallet).
- *   i. Double join rejected.
- *   j. Settle too early rejected, second settle pays nothing again.
+ *   i. Double join and referee join rejected.
+ *   j. Settle too early and claim before settle rejected, second settle
+ *      pays nothing again, double claim and non-finisher claim rejected.
+ *   k. Over-cap viral challenge: 60 participants by default (past the
+ *      old 50 cap), creator participates, 40 finish, O(1) settle pays
+ *      charity dust, 40 exact pull claims, paginated participant reads.
+ *      Env: E2E_BIG_PARTICIPANTS sets the count (default 60, minimum
+ *      60, maximum 200); E2E_SKIP_BIG=1 skips scenario k only.
+ *
+ * There is no participant cap in the contract: join, leave, settle,
+ * cancel and claim are O(1) per participant, and participant reads
+ * are paginated (get_participants_page, page size capped at 100).
  *
  * Balance proofs are exact to the stroop: settle and cancel are paid for
- * by a separate settler or creator account, and leave is fee sponsored by
- * the settler (the participant only signs the Soroban auth entry), so
- * recipient deltas carry no fee deduction. The contract balance is
+ * by a separate settler or creator account, and leave and the small
+ * scenario claims are fee sponsored by the settler (the participant
+ * only signs the Soroban auth entry), so recipient deltas carry no fee
+ * deduction. In scenario k the creator claim is fee sponsored
+ * and the other finishers claim from their own accounts in parallel and the exact amount is proven by the claim return value
+ * plus the contract and charity balance deltas. The contract balance is
  * tracked before and after every scenario and must return to baseline.
  *
  * Expected-fail calls that the contract itself rejects are proven by
@@ -33,8 +50,9 @@
  *
  * Funding note: the constructor extends the instance and code entries to
  * the maximum TTL, so on testnet the deploy simulation quotes a resource
- * fee of roughly 142k XLM (state rent for the 25KB code entry), far above
- * one Friendbot account. The script therefore pools 18 extra Friendbot
+ * fee of roughly 210k XLM (state rent for the code entry, quote grows
+ * with WASM size and testnet rent), far above
+ * one Friendbot account. The script therefore pools 32 extra Friendbot
  * accounts into the fresh deployer before deploying. This is testnet
  * only and the pooled XLM is valueless. The reused owner only pays the
  * small set_charity_wallet fee afterwards.
@@ -44,7 +62,7 @@
  * scenario keys go to scripts/.demo-keys-e2e.json (gitignored,
  * testnet-only, valueless). Every tx hash and assertion is recorded in
  * scripts/e2e-results.json. scripts/deployment.json is only updated if
- * every scenario passes. NEVER point this at mainnet: the network is
+ * every scenario passes (or k is explicitly skipped). NEVER point this at mainnet: the network is
  * hardcoded to testnet below.
  *
  * Usage: node e2e.mjs [path-to-forfeit.wasm]
@@ -79,6 +97,14 @@ const EXPECTED_XLM_SAC = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCY
 if (XLM_SAC !== EXPECTED_XLM_SAC) throw new Error(`Unexpected XLM SAC ${XLM_SAC}, refusing to run`);
 const PERIOD_SECS = 30;
 const UINT32_MAX = 4294967295n;
+// Scenario k (over-cap viral challenge) runs by default with 60
+// participants. E2E_SKIP_BIG=1 skips it; E2E_BIG_PARTICIPANTS raises
+// the count up to 200. Below 60 would not prove the old cap is gone.
+const SKIP_BIG = process.env.E2E_SKIP_BIG === '1';
+const BIG_PARTICIPANTS = Number(process.env.E2E_BIG_PARTICIPANTS || 60);
+if (!SKIP_BIG && (!Number.isInteger(BIG_PARTICIPANTS) || BIG_PARTICIPANTS < 60 || BIG_PARTICIPANTS > 200)) {
+  throw new Error(`E2E_BIG_PARTICIPANTS must be an integer from 60 to 200, got ${process.env.E2E_BIG_PARTICIPANTS}`);
+}
 
 const server = new rpc.Server(RPC_URL);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -101,8 +127,9 @@ const results = {
   txs: [],
   scenarios: {},
   summary: [],
+  bigScenario: { skipped: SKIP_BIG, participants: SKIP_BIG ? 0 : BIG_PARTICIPANTS },
 };
-for (const key of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']) {
+for (const key of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k']) {
   results.scenarios[key] = { status: 'pending', txHashes: [], assertions: [], notes: [] };
 }
 function writeResults() {
@@ -132,6 +159,15 @@ function note(scenario, text) {
   results.scenarios[scenario].notes.push(text);
   log(`[${scenario}] ${text}`);
   writeResults();
+}
+// Run independent transactions (different source accounts) in bounded
+// parallel batches, so 60 joins or claims do not swamp the RPC.
+async function inBatches(items, size, fn) {
+  const out = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- helpers
@@ -229,7 +265,7 @@ function bufferedSorobanData(sim, resourceFee, scaleNum, scaleDen) {
  *   allowFail: return the failed outcome instead of throwing (used to
  *     prove auth rejections on-chain).
  */
-async function invoke(sourceKp, operation, label, scenario, opts = {}) {
+async function invokeOnce(sourceKp, operation, label, scenario, opts = {}) {
   const tx = await buildTx(sourceKp, operation);
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) {
@@ -346,6 +382,25 @@ async function invoke(sourceKp, operation, label, scenario, opts = {}) {
     returnValue: got.returnValue ? scValToNative(got.returnValue) : null,
     sim,
   };
+}
+
+/**
+ * Concurrent joins to one challenge assign participant indexes from the
+ * shared count, so a tx simulated before a sibling join lands can write
+ * an index key outside its footprint and fail with exceeded_limit. That
+ * is contention, not a contract rejection: resimulate and retry.
+ */
+async function invoke(sourceKp, operation, label, scenario, opts = {}) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await invokeOnce(sourceKp, operation, label, scenario, opts);
+    } catch (err) {
+      const contention = /exceeded_limit|outside of the footprint/.test(String(err?.message ?? err));
+      if (!contention || opts.allowFail || attempt >= 8) throw err;
+      log(`${label}: footprint contention on attempt ${attempt}, resimulating`);
+      await sleep(1500 * attempt);
+    }
+  }
 }
 
 /** Prove a contract-level rejection by simulation, without submitting. */
@@ -486,8 +541,8 @@ async function main() {
   }
 
   // Pool extra Friendbot accounts into the deployer: the constructor TTL
-  // extension makes the testnet deploy resource fee roughly 142k XLM.
-  const poolRoles = Array.from({ length: 18 }, (_, i) => `pool${i + 1}`);
+  // extension makes the testnet deploy resource fee roughly 210k XLM.
+  const poolRoles = Array.from({ length: 32 }, (_, i) => `pool${i + 1}`);
   for (const r of poolRoles) k[r] = Keypair.random();
   writeFileSync(
     join(HERE, '.demo-keys-e2e.json'),
@@ -600,7 +655,7 @@ async function main() {
 
   const startABC = Math.floor(Date.now() / 1000) + 90;
   const endABC = startABC + PERIOD_SECS; // 1 period, 1 required check-in
-  async function createChallenge(scenario, title, stake, start, modeVal) {
+  async function createChallenge(scenario, title, stake, start, modeVal, periodSecs = PERIOD_SECS) {
     const res = await invoke(
       k.creator,
       call(contractId, 'create_challenge', [
@@ -609,16 +664,15 @@ async function main() {
         str(title),
         i128(stake),
         u64(start),
-        u64(PERIOD_SECS),
+        u64(periodSecs),
         u32(1),
         u32(1),
-        u32(10),
         mode(modeVal),
       ]),
       `create_challenge ${title}`,
       scenario,
     );
-    log(`challenge ${title} id ${res.returnValue} start ${start} end ${start + PERIOD_SECS}`);
+    log(`challenge ${title} id ${res.returnValue} start ${start} end ${start + periodSecs}`);
     return res.returnValue;
   }
   const idA = await createChallenge('a', 'E2E split ending', stakeA, startABC, 0);
@@ -627,6 +681,19 @@ async function main() {
 
   const joinChallenge = (scenario, id, role) =>
     invoke(k[role], call(contractId, 'join', [u64(id), addr(k[role].publicKey())]), `join ${role} challenge ${id}`, scenario);
+  // Pull payment with the settler paying the fee and the participant
+  // signing only the auth entry, so the recipient delta is exact.
+  // Sequential use only: parallel sponsored claims would collide on
+  // the settler sequence number. Scenario k claims from each
+  // finisher account instead and proves the amount by return value.
+  const claimSponsored = (scenario, id, role) =>
+    invoke(
+      k.settler,
+      call(contractId, 'claim', [u64(id), addr(k[role].publicKey())]),
+      `claim ${role} challenge ${id} (settler pays fee)`,
+      scenario,
+      { authSigners: [k[role]] },
+    );
   await Promise.all([
     joinChallenge('a', idA, 'a1'), joinChallenge('a', idA, 'a2'), joinChallenge('a', idA, 'a3'), joinChallenge('a', idA, 'a4'),
     joinChallenge('b', idB, 'b1'), joinChallenge('b', idB, 'b2'), joinChallenge('b', idB, 'b3'),
@@ -643,6 +710,14 @@ async function main() {
     4,
     'AlreadyJoined',
   );
+  await simulateExpectError(
+    k.referee,
+    call(contractId, 'join', [u64(idA), addr(k.referee.publicKey())]),
+    'referee join',
+    'i',
+    6,
+    'RefereeCannotJoin',
+  );
   results.scenarios.i.status = 'pass';
 
   // j (first half): settle too early rejected (before end, simulation proof).
@@ -653,6 +728,14 @@ async function main() {
     'j',
     16,
     'SettlementTooEarly',
+  );
+  await simulateExpectError(
+    k.a1,
+    call(contractId, 'claim', [u64(idA), addr(k.a1.publicKey())]),
+    'claim before settle',
+    'j',
+    21,
+    'ClaimNotReady',
   );
 
   await waitUntil(startABC + 3, 'a/b/c start plus buffer');
@@ -714,24 +797,58 @@ async function main() {
     invoke(k.lateJoiner, call(contractId, 'mark_failed', [u64(idC), addr(k.c2.publicKey())]), 'mark_failed c2', 'c'),
   ]);
 
-  // a: settle split, settler pays the fee so recipient deltas are exact.
+  // a: settle split. Settle itself pays only the charity dust;
+  // finishers then pull exact shares with claim().
   {
     const pubs = ['a1', 'a2', 'a3', 'a4'].map((r) => k[r].publicKey());
     const watched = [...pubs, charity.publicKey(), contractId];
+    assertEq('a', 'get_participant_count a is 4', await readCall(contractId, 'get_participant_count', [u64(idA)]), 4);
+    const pageA = await readCall(contractId, 'get_participants_page', [u64(idA), u32(0), u32(2)]);
+    assertEq('a', 'get_participants_page a first page length is 2', pageA.length, 2);
     const before = await balances(watched);
     assertEq('a', 'contract balance before settle a (pooled a+b+c)', before[contractId], potA + potB + potC);
     await invoke(k.settler, call(contractId, 'settle', [u64(idA)]), 'settle a split', 'a');
-    const after = await balances(watched);
-    for (const r of ['a1', 'a2', 'a3']) {
-      assertEq('a', `finisher ${r} delta equals exact share`, delta(before, after, k[r].publicKey()), shareA);
+    const afterSettle = await balances(watched);
+    for (const r of ['a1', 'a2', 'a3', 'a4']) {
+      assertEq('a', `participant ${r} delta is 0 at settle`, delta(before, afterSettle, k[r].publicKey()), 0n);
     }
-    assertEq('a', 'flake a4 delta is 0', delta(before, after, k.a4.publicKey()), 0n);
-    assertEq('a', 'charity delta equals dust', delta(before, after, charity.publicKey()), dustA);
-    assertEq('a', 'contract delta equals minus pot a', delta(before, after, contractId), -potA);
-    assertEq('a', 'contract balance after settle a is pooled b+c', after[contractId], potB + potC);
+    assertEq('a', 'charity delta equals dust at settle', delta(before, afterSettle, charity.publicKey()), dustA);
+    assertEq('a', 'contract delta equals minus dust at settle', delta(before, afterSettle, contractId), -dustA);
+    assertEq('a', 'get_claimable a1 equals exact share', await readCall(contractId, 'get_claimable', [u64(idA), addr(k.a1.publicKey())]), shareA);
+    assertEq('a', 'get_claimable a4 is 0', await readCall(contractId, 'get_claimable', [u64(idA), addr(k.a4.publicKey())]), 0n);
+
+    // Non-finisher claim rejected (simulation proof, code 23).
+    await simulateExpectError(
+      k.a4,
+      call(contractId, 'claim', [u64(idA), addr(k.a4.publicKey())]),
+      'claim by non-finisher a4',
+      'j',
+      23,
+      'NothingToClaim',
+    );
+
+    for (const r of ['a1', 'a2', 'a3']) {
+      const claimBefore = await balances(watched);
+      const claimRes = await claimSponsored('a', idA, r);
+      assertEq('a', `claim ${r} return value equals exact share`, claimRes.returnValue, shareA);
+      const claimAfter = await balances(watched);
+      assertEq('a', `finisher ${r} claim delta equals exact share`, delta(claimBefore, claimAfter, k[r].publicKey()), shareA);
+      assertEq('a', `contract claim delta equals minus share for ${r}`, delta(claimBefore, claimAfter, contractId), -shareA);
+    }
+    const after = await balances(watched);
+    assertEq('a', 'flake a4 delta is 0 overall', delta(before, after, k.a4.publicKey()), 0n);
+    assertEq('a', 'contract balance after settle and claims a is pooled b+c', after[contractId], potB + potC);
     results.scenarios.a.status = 'pass';
 
-    // j (second half): second settle succeeds but pays nothing again.
+    // j (second half): double claim rejected, second settle pays nothing.
+    await simulateExpectError(
+      k.a1,
+      call(contractId, 'claim', [u64(idA), addr(k.a1.publicKey())]),
+      'double claim a1',
+      'j',
+      22,
+      'AlreadyClaimed',
+    );
     const before2 = await balances(watched);
     await invoke(k.settler, call(contractId, 'settle', [u64(idA)]), 'settle a again (idempotent)', 'j');
     const after2 = await balances(watched);
@@ -741,19 +858,28 @@ async function main() {
     results.scenarios.j.status = 'pass';
   }
 
-  // b: settle charity mode.
+  // b: settle charity mode. Settle pays the forfeit to charity;
+  // finishers claim their stake back.
   {
     const watched = ['b1', 'b2', 'b3'].map((r) => k[r].publicKey()).concat([charity.publicKey(), contractId]);
     const before = await balances(watched);
     await invoke(k.settler, call(contractId, 'settle', [u64(idB)]), 'settle b charity mode', 'b');
-    const after = await balances(watched);
-    for (const r of ['b1', 'b2']) {
-      assertEq('b', `finisher ${r} delta equals stake back exact`, delta(before, after, k[r].publicKey()), stakeB);
+    const afterSettle = await balances(watched);
+    for (const r of ['b1', 'b2', 'b3']) {
+      assertEq('b', `participant ${r} delta is 0 at settle`, delta(before, afterSettle, k[r].publicKey()), 0n);
     }
-    assertEq('b', 'flake b3 delta is 0', delta(before, after, k.b3.publicKey()), 0n);
-    assertEq('b', 'charity delta equals forfeited stake exact', delta(before, after, charity.publicKey()), stakeB);
-    assertEq('b', 'contract delta equals minus pot b', delta(before, after, contractId), -potB);
-    assertEq('b', 'contract balance after settle b is pot c only', after[contractId], potC);
+    assertEq('b', 'charity delta equals forfeited stake exact at settle', delta(before, afterSettle, charity.publicKey()), stakeB);
+    assertEq('b', 'contract delta equals minus forfeit at settle', delta(before, afterSettle, contractId), -stakeB);
+    for (const r of ['b1', 'b2']) {
+      const claimBefore = await balances(watched);
+      const claimRes = await claimSponsored('b', idB, r);
+      assertEq('b', `claim ${r} return value equals stake exact`, claimRes.returnValue, stakeB);
+      const claimAfter = await balances(watched);
+      assertEq('b', `finisher ${r} claim delta equals stake back exact`, delta(claimBefore, claimAfter, k[r].publicKey()), stakeB);
+    }
+    const after = await balances(watched);
+    assertEq('b', 'flake b3 delta is 0 overall', delta(before, after, k.b3.publicKey()), 0n);
+    assertEq('b', 'contract balance after settle and claims b is pot c only', after[contractId], potC);
     results.scenarios.b.status = 'pass';
   }
 
@@ -769,6 +895,14 @@ async function main() {
     assertEq('c', 'charity delta equals whole pot exact', delta(before, after, charity.publicKey()), potC);
     assertEq('c', 'contract delta equals minus pot c', delta(before, after, contractId), -potC);
     assertEq('c', 'contract balance back to baseline 0', after[contractId], 0n);
+    await simulateExpectError(
+      k.c1,
+      call(contractId, 'claim', [u64(idC), addr(k.c1.publicKey())]),
+      'claim after nobody-finishes settle',
+      'c',
+      23,
+      'NothingToClaim',
+    );
     results.scenarios.c.status = 'pass';
   }
 
@@ -804,43 +938,232 @@ async function main() {
     assertEq('e', 'contract delta equals minus one stake on leave', delta(before, after, contractId), -stakeE);
   }
 
-  // e continued: creator cancels, remaining participant refunded exact.
+  // e continued: creator cancels (pays nobody), remaining participant
+  // claims the refund exact; the leaver cannot claim.
   {
     const watched = [k.e1.publicKey(), k.e2.publicKey(), charity.publicKey(), contractId];
     const before = await balances(watched);
     await invoke(k.creator, call(contractId, 'cancel', [u64(idE)]), 'cancel e after leave', 'e');
+    const afterCancel = await balances(watched);
+    assertEq('e', 'e2 delta is 0 on cancel itself', delta(before, afterCancel, k.e2.publicKey()), 0n);
+    assertEq('e', 'e1 delta is 0 on cancel after leaving', delta(before, afterCancel, k.e1.publicKey()), 0n);
+    assertEq('e', 'charity delta is 0 on cancel e', delta(before, afterCancel, charity.publicKey()), 0n);
+    assertEq('e', 'contract delta is 0 on cancel itself', delta(before, afterCancel, contractId), 0n);
+    await simulateExpectError(
+      k.e1,
+      call(contractId, 'claim', [u64(idE), addr(k.e1.publicKey())]),
+      'claim by leaver e1 after cancel',
+      'e',
+      8,
+      'NotParticipant',
+    );
+    const claimRes = await claimSponsored('e', idE, 'e2');
+    assertEq('e', 'claim e2 return value equals stake exact', claimRes.returnValue, stakeE);
     const after = await balances(watched);
-    assertEq('e', 'e2 refund delta equals stake exact on cancel', delta(before, after, k.e2.publicKey()), stakeE);
-    assertEq('e', 'e1 delta is 0 on cancel after leaving', delta(before, after, k.e1.publicKey()), 0n);
-    assertEq('e', 'charity delta is 0 on cancel e', delta(before, after, charity.publicKey()), 0n);
-    assertEq('e', 'contract delta equals minus remaining stake', delta(before, after, contractId), -stakeE);
+    assertEq('e', 'e2 refund delta equals stake exact after claim', delta(before, after, k.e2.publicKey()), stakeE);
+    assertEq('e', 'contract delta equals minus remaining stake after claim', delta(before, after, contractId), -stakeE);
     assertEq('e', 'contract balance after e done is pot d only', after[contractId], potD);
     results.scenarios.e.status = 'pass';
   }
 
-  // d: cancel before start refunds everyone exact, creator pays the fee.
+  // d: cancel before start pays nobody; every participant then claims
+  // an exact refund (settler sponsors claim fees).
   {
     const watched = ['d1', 'd2', 'd3'].map((r) => k[r].publicKey()).concat([charity.publicKey(), contractId]);
     const before = await balances(watched);
     await invoke(k.creator, call(contractId, 'cancel', [u64(idD)]), 'cancel d before start', 'd');
+    const afterCancel = await balances(watched);
+    for (const r of ['d1', 'd2', 'd3']) {
+      assertEq('d', `participant ${r} delta is 0 on cancel itself`, delta(before, afterCancel, k[r].publicKey()), 0n);
+    }
+    assertEq('d', 'contract delta is 0 on cancel itself', delta(before, afterCancel, contractId), 0n);
+    for (const r of ['d1', 'd2', 'd3']) {
+      const claimRes = await claimSponsored('d', idD, r);
+      assertEq('d', `claim ${r} return value equals stake exact`, claimRes.returnValue, stakeD);
+    }
     const after = await balances(watched);
     for (const r of ['d1', 'd2', 'd3']) {
-      assertEq('d', `participant ${r} refund delta equals stake exact`, delta(before, after, k[r].publicKey()), stakeD);
+      assertEq('d', `participant ${r} refund delta equals stake exact after claim`, delta(before, after, k[r].publicKey()), stakeD);
     }
     assertEq('d', 'charity delta is 0 on cancel d', delta(before, after, charity.publicKey()), 0n);
-    assertEq('d', 'contract delta equals minus pot d', delta(before, after, contractId), -potD);
+    assertEq('d', 'contract delta equals minus pot d after claims', delta(before, after, contractId), -potD);
     assertEq('d', 'contract balance back to baseline 0', after[contractId], 0n);
     results.scenarios.d.status = 'pass';
   }
 
-  // Final state: 5 challenges, contract empty, charity wallet untouched.
-  assertEq('a', 'challenge_count is 5', await readCall(contractId, 'challenge_count'), 5n);
+
+  // ------------------------------------------------ k: over-cap viral
+  // 60 participants by default, past the old 50 cap. The creator is
+  // one of the participants. Funding, joins, check-ins, confirms and
+  // claims run in parallel batches of 10 from distinct source
+  // accounts. Referee confirms stay sequential (single referee).
+  if (SKIP_BIG) {
+    results.scenarios.k.status = 'skipped';
+    note('k', 'Skipped by E2E_SKIP_BIG=1. Default run includes 60 participants.');
+  } else {
+    const n = BIG_PARTICIPANTS;
+    const finisherCount = Math.floor((n * 2) / 3);
+    const stakeK = 10000001n; // 1 XLM + 1 stroop
+    const potK = stakeK * BigInt(n);
+    const shareK = potK / BigInt(finisherCount);
+    const dustK = potK - shareK * BigInt(finisherCount);
+    results.bigScenario = {
+      skipped: false,
+      participants: n,
+      finishers: finisherCount,
+      stakeStroops: String(stakeK),
+      potStroops: String(potK),
+      shareStroops: String(shareK),
+      charityDustStroops: String(dustK),
+    };
+    note('k', `${n} participants (creator included), ${finisherCount} finishers, stake ${stakeK}, pot ${potK}, share ${shareK}, dust ${dustK}.`);
+
+    const bigRoles = Array.from({ length: n - 1 }, (_, i) => `big${i + 1}`);
+    for (const r of bigRoles) k[r] = Keypair.random();
+    const keysFile = join(HERE, '.demo-keys-e2e.json');
+    const savedKeys = existsSync(keysFile) ? JSON.parse(readFileSync(keysFile, 'utf8')) : {};
+    for (const r of bigRoles) {
+      savedKeys[r] = { publicKey: k[r].publicKey(), secret: k[r].secret() };
+      results.accounts[r] = k[r].publicKey();
+    }
+    writeFileSync(keysFile, JSON.stringify(savedKeys, null, 2));
+    writeResults();
+    await inBatches(bigRoles, 10, (r) => fund(k[r], r));
+
+    const periodK = 180;
+    // Join window must outlast footprint contention retries when many
+    // joins land at once, or late joins correctly start failing.
+    const startK = Math.floor(Date.now() / 1000) + 600;
+    const endK = startK + periodK;
+    const idK = await createChallenge('k', 'E2E viral over-cap', stakeK, startK, 0, periodK);
+    const participantRoles = ['creator', ...bigRoles];
+    const finisherRoles = participantRoles.slice(0, finisherCount);
+    const nonFinisherRoles = participantRoles.slice(finisherCount);
+
+    await simulateExpectError(
+      k.referee,
+      call(contractId, 'join', [u64(idK), addr(k.referee.publicKey())]),
+      'referee join viral challenge',
+      'k',
+      6,
+      'RefereeCannotJoin',
+    );
+    await inBatches(participantRoles, 3, (r) => joinChallenge('k', idK, r));
+    assertEq('k', 'get_participant_count equals participant total', await readCall(contractId, 'get_participant_count', [u64(idK)]), n);
+    assertEq('k', 'contract balance after viral joins equals pot', await balance(contractId), potK);
+    const pageFirst = await readCall(contractId, 'get_participants_page', [u64(idK), u32(0), u32(1000)]);
+    assertEq('k', 'first page length is capped page size', pageFirst.length, Math.min(n, 100));
+    const pageTail = await readCall(contractId, 'get_participants_page', [u64(idK), u32(n - 10), u32(100)]);
+    assertEq('k', 'tail page length is 10', pageTail.length, 10);
+    const pageEmpty = await readCall(contractId, 'get_participants_page', [u64(idK), u32(n), u32(10)]);
+    assertEq('k', 'page at participant count is empty', pageEmpty.length, 0);
+    const pageFirst10 = await readCall(contractId, 'get_participants_page', [u64(idK), u32(0), u32(10)]);
+    assertTrue('k', 'creator is among first-batch participants', pageFirst10.includes(k.creator.publicKey()), pageFirst10.join(','));
+
+    await waitUntil(startK + 3, 'viral challenge start plus buffer');
+    await inBatches(finisherRoles, 10, (r) =>
+      invoke(
+        k[r],
+        call(contractId, 'submit_checkin', [u64(idK), addr(k[r].publicKey()), proofHash(`e2e:${idK}:${r}`)]),
+        `submit_checkin ${r} viral challenge`,
+        'k',
+      ),
+    );
+    // Referee confirms are sequential from the referee account: every
+    // confirm needs the single referee authorization, and parallel
+    // auth entries for one address risk nonce collisions. Confirms
+    // may land after endK; settle waits while check-ins are pending.
+    for (const r of finisherRoles) {
+      await invoke(
+        k.referee,
+        call(contractId, 'confirm_checkin', [u64(idK), addr(k[r].publicKey()), u32(0)]),
+        `confirm_checkin ${r} viral challenge by referee`,
+        'k',
+      );
+    }
+    const chBeforeSettle = await readCall(contractId, 'get_challenge', [u64(idK)]);
+    assertEq('k', 'finisher_count counter before settle', chBeforeSettle.finisher_count, finisherCount);
+    assertEq('k', 'participant_count counter before settle', chBeforeSettle.participant_count, n);
+
+    await waitUntil(endK + 3, 'viral challenge end plus buffer');
+    await invoke(
+      k.settler,
+      call(contractId, 'mark_failed', [u64(idK), addr(k[nonFinisherRoles[0]].publicKey())]),
+      `mark_failed ${nonFinisherRoles[0]} viral challenge`,
+      'k',
+    );
+    await simulateExpectError(
+      k.creator,
+      call(contractId, 'claim', [u64(idK), addr(k.creator.publicKey())]),
+      'claim before viral settle',
+      'k',
+      21,
+      'ClaimNotReady',
+    );
+
+    const watchedK = [charity.publicKey(), contractId];
+    const beforeSettleK = await balances(watchedK);
+    await invoke(k.settler, call(contractId, 'settle', [u64(idK)]), 'settle viral challenge', 'k');
+    const afterSettleK = await balances(watchedK);
+    assertEq('k', 'charity delta equals dust at viral settle', delta(beforeSettleK, afterSettleK, charity.publicKey()), dustK);
+    assertEq('k', 'contract delta equals minus dust at viral settle', delta(beforeSettleK, afterSettleK, contractId), -dustK);
+    const chSettled = await readCall(contractId, 'get_challenge', [u64(idK)]);
+    assertEq('k', 'settled claim_amount equals exact share', chSettled.claim_amount, shareK);
+    assertEq('k', 'settled charity_amount equals dust', chSettled.charity_amount, dustK);
+    assertEq('k', 'settled charity_paid is true', chSettled.charity_paid, true);
+    assertEq('k', 'settled failed_count is 1', chSettled.failed_count, 1);
+    assertEq('k', 'get_claimable creator equals exact share', await readCall(contractId, 'get_claimable', [u64(idK), addr(k.creator.publicKey())]), shareK);
+
+    await simulateExpectError(
+      k[nonFinisherRoles[0]],
+      call(contractId, 'claim', [u64(idK), addr(k[nonFinisherRoles[0]].publicKey())]),
+      'claim by viral non-finisher',
+      'k',
+      23,
+      'NothingToClaim',
+    );
+
+    // Creator claims first, fee sponsored, exact balance delta. The
+    // remaining finishers claim in parallel from their own accounts,
+    // exact amount proven by each claim return value.
+    {
+      const watched = [k.creator.publicKey(), contractId];
+      const before = await balances(watched);
+      const claimRes = await claimSponsored('k', idK, 'creator');
+      assertEq('k', 'creator claim return value equals exact share', claimRes.returnValue, shareK);
+      const after = await balances(watched);
+      assertEq('k', 'creator claim delta equals exact share', delta(before, after, k.creator.publicKey()), shareK);
+    }
+    const claimResults = await inBatches(finisherRoles.slice(1), 10, (r) =>
+      invoke(k[r], call(contractId, 'claim', [u64(idK), addr(k[r].publicKey())]), `claim ${r} viral challenge`, 'k'),
+    );
+    for (const [i, res] of claimResults.entries()) {
+      assertEq('k', `claim ${finisherRoles[i + 1]} return value equals exact share`, res.returnValue, shareK);
+    }
+    await simulateExpectError(
+      k.creator,
+      call(contractId, 'claim', [u64(idK), addr(k.creator.publicKey())]),
+      'double claim creator viral challenge',
+      'k',
+      22,
+      'AlreadyClaimed',
+    );
+    const chDone = await readCall(contractId, 'get_challenge', [u64(idK)]);
+    assertEq('k', 'claimed_count equals finisher count', chDone.claimed_count, finisherCount);
+    assertEq('k', 'total_claimed plus charity equals pot', BigInt(chDone.total_claimed) + BigInt(chDone.charity_amount), potK);
+    assertEq('k', 'contract balance back to baseline 0 after viral claims', await balance(contractId), 0n);
+    results.scenarios.k.status = 'pass';
+  }
+
+  // Final state: contract empty, charity wallet untouched.
+  assertEq('a', 'challenge_count matches scenarios run', await readCall(contractId, 'challenge_count'), SKIP_BIG ? 5n : 6n);
   assertEq('a', 'final contract balance is 0', await balance(contractId), 0n);
   assertEq('h', 'final charity wallet is public pool wallet', await readCall(contractId, 'get_charity_wallet'), charity.publicKey());
 
   for (const key of Object.keys(results.scenarios)) {
-    if (results.scenarios[key].status !== 'pass') {
-      throw new Error(`Scenario ${key} did not pass (status ${results.scenarios[key].status})`);
+    const status = results.scenarios[key].status;
+    if (status !== 'pass' && !(key === 'k' && status === 'skipped')) {
+      throw new Error(`Scenario ${key} did not pass (status ${status})`);
     }
   }
   results.status = 'pass';
