@@ -821,7 +821,7 @@ export default function ChallengePage({
               </div>
               <div className="field">
                 <label htmlFor="proof-photo">
-                  Proof photo <span className="hint">- up to 20MB, JPG, PNG, WebP, GIF, HEIC or AVIF</span>
+                  Proof photo or video <span className="hint">- photo up to 5MB, video up to 20MB</span>
                 </label>
                 <label className="upload-box" htmlFor="proof-photo">
                   <span className="upload-icon" aria-hidden="true">📷</span>
@@ -834,7 +834,7 @@ export default function ChallengePage({
                 <input
                   id="proof-photo"
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,video/mp4,video/quicktime,video/webm"
                   capture="environment"
                   className="visually-hidden"
                   onChange={(e) => void onProofFile(e.target.files?.[0] ?? null)}

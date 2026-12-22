@@ -453,3 +453,11 @@ table.payouts tr.total td{font-weight:var(--weight-black);border-top:2px solid v
 .wallet-option-img{width:40px;height:40px;flex:none;border-radius:50%;object-fit:cover;background:var(--surface-2)}
 .wallet-modal-error{margin-top:var(--s4);border:1px solid var(--danger-border);border-radius:var(--radius-lg);padding:var(--s3) var(--s4);color:var(--danger);font-size:var(--text-small);line-height:var(--leading-small)}
 .wallet-modal-error p{margin:0}
+.proof-thumb-large{width:160px;height:160px}
+.proof-square{position:relative;display:inline-block;width:96px;height:96px}
+.proof-square .proof-thumb{width:96px;height:96px}
+.proof-square-btn{border:0;background:none;padding:0;cursor:pointer;border-radius:var(--radius-md)}
+.proof-play{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:28px;text-shadow:0 1px 8px rgba(0,0,0,.7);pointer-events:none}
+.proof-lightbox{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.88);display:grid;place-items:center;padding:var(--s5)}
+.proof-lightbox-media{max-width:min(96vw,720px);max-height:84dvh;border-radius:var(--radius-lg);background:#000}
+.proof-lightbox-close{position:absolute;top:var(--s4);right:var(--s4);color:#fff}

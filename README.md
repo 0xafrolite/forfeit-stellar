@@ -307,6 +307,11 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   skeleton rows at row height, never an optimistic list where
   LOBSTR vanishes and Freighter greys out seconds later.
 
+- [x] Live proof viewing (22 Dec): referee sees square media preview,
+  tap opens full photo or plays video, Approve/Reject below. Photo
+  max 5MB, video max 20MB, magic-byte validation, wallet-signature
+  access control, 24 hour post-end deletion.
+
 ### In progress
 - [ ] Founder real-wallet click-through on iPad, Android and desktop (web wallets: Albedo or xBull, no app install)
 - [ ] Demo video (script in the submission pack)
@@ -357,15 +362,15 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   challenge has started, no one can join. The contract rejects joins at
   or after `start_time` (covered by the `late_join_rejected` test) and
   the web UI says plainly: "Joining closes when the challenge starts."
-- **Proof storage plan** (production, not built yet): proof files (photos
-  and videos, 20MB cap per file) go to object storage (Cloudflare R2 or
-  S3), metadata and challenge state in Postgres on Railway, only the
-  proof hash (SHA-256 of the actual file bytes) goes on-chain. Referee
-  and group access via private expiring links, never public URLs. An
-  auto-delete job deletes every proof file 24 hours after its challenge
-  ends, and the UI tells users exactly that. The current demo keeps the
-  uploaded photo in the browser session only (object URL preview, referee
-  sees the thumbnail) and never uploads it to a server.
+- **Live proof storage** (built 22 Dec): live proof photos (max 5MB)
+  and videos (max 20MB) upload to a Railway volume mounted at /data
+  on the web service (PROOF_STORAGE_DIR=/data/proofs). Only the
+  SHA-256 fingerprint goes on-chain. A file is accepted only when
+  its fingerprint matches the check-in that wallet submitted
+  on-chain, and only the referee, creator or a challenge
+  participant, proven by a wallet signature, can fetch it. Files
+  delete 24 hours after the challenge ends (cleanup runs on proof
+  requests). Demo proof stays in the browser session only.
 
 ## How it works
 

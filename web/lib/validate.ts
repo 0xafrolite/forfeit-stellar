@@ -69,9 +69,16 @@ export function cleanText(value: unknown, maxLength: number): string {
   return cleaned.slice(0, maxLength);
 }
 
-export const MAX_PROOF_BYTES = 20 * 1024 * 1024; // 20MB
+export const MAX_PROOF_BYTES = 20 * 1024 * 1024; // video cap
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 
-export type ProofImageKind = "jpeg" | "png" | "gif" | "webp" | "heic" | "avif";
+export type ProofImageKind =
+  | "jpeg" | "png" | "gif" | "webp" | "heic" | "avif"
+  | "mp4" | "mov" | "webm";
+export const VIDEO_KINDS: ProofImageKind[] = ["mp4", "mov", "webm"];
+export const isVideoKind = (kind?: string) =>
+  kind === "mp4" || kind === "mov" || kind === "webm";
 
 const KIND_LABEL: Record<ProofImageKind, string> = {
   jpeg: "JPEG",
@@ -80,6 +87,9 @@ const KIND_LABEL: Record<ProofImageKind, string> = {
   webp: "WebP",
   heic: "HEIC",
   avif: "AVIF",
+  mp4: "MP4 video",
+  mov: "MOV video",
+  webm: "WebM video",
 };
 
 export function proofKindLabel(kind: ProofImageKind): string {
@@ -103,7 +113,13 @@ function sniffKind(head: Uint8Array): ProofImageKind | null {
       return "heic";
     }
     if (brand === "avif" || brand === "avis") return "avif";
+    if (brand === "qt  ") return "mov";
+    if (
+      ["isom", "iso2", "iso5", "mp41", "mp42", "avc1", "dash", "M4V ", "mmp4"].includes(brand)
+    )
+      return "mp4";
   }
+  if (starts([0x1a, 0x45, 0xdf, 0xa3])) return "webm";
   return null;
 }
 
@@ -118,28 +134,31 @@ export interface ProofFileCheck {
  * renamed to .jpg, and anything unrecognised are rejected.
  */
 export async function checkProofFile(file: File): Promise<ProofFileCheck> {
-  if (file.size === 0) return { ok: false, error: "That file is empty. Pick a photo." };
-  if (file.size > MAX_PROOF_BYTES) {
-    return { ok: false, error: "That file is over 20MB. Pick a smaller one." };
-  }
+  if (file.size === 0) return { ok: false, error: "That file is empty. Pick a photo or video." };
   if (/\.svg$/i.test(file.name) || file.type === "image/svg+xml") {
     return {
       ok: false,
-      error: "SVG files are not accepted as proof. Use a JPG, PNG, WebP, GIF, HEIC or AVIF photo.",
+      error: "SVG files are not accepted as proof. Use a photo or video.",
     };
   }
   let head: Uint8Array;
   try {
     head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   } catch {
-    return { ok: false, error: "That file could not be read. Pick another photo." };
+    return { ok: false, error: "That file could not be read. Pick another one." };
   }
   const kind = sniffKind(head);
   if (!kind) {
     return {
       ok: false,
-      error: "That does not look like a photo. Use a JPG, PNG, WebP, GIF, HEIC or AVIF image.",
+      error: "That does not look like a photo or video. Use JPG, PNG, WebP, GIF, HEIC, AVIF, MP4, MOV or WebM.",
     };
+  }
+  if (isVideoKind(kind) && file.size > MAX_VIDEO_BYTES) {
+    return { ok: false, error: "That video is over 20MB. Pick a smaller one." };
+  }
+  if (!isVideoKind(kind) && file.size > MAX_PHOTO_BYTES) {
+    return { ok: false, error: "That photo is over 5MB. Pick a smaller one." };
   }
   return { ok: true, kind };
 }

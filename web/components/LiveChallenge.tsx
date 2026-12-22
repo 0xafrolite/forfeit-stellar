@@ -52,11 +52,19 @@ import {
 import { connectWallet, shortAddress, useWallet, WalletError } from "../lib/wallet";
 import {
   checkProofFile,
+  isVideoKind,
   cleanText,
   isValidStellarAddress,
   safeFileName,
 } from "../lib/validate";
 import { formatExact } from "../lib/time";
+import {
+  ensureProofToken,
+  fetchProofImageUrl,
+  fetchProofMeta,
+  uploadProofPhoto,
+  type ProofMetaClient,
+} from "../lib/proofClient";
 
 type Stage = "" | "simulating" | "signing" | "submitting" | "confirming";
 
@@ -141,6 +149,13 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofPreview, setProofPreview] = useState("");
   const [proofError, setProofError] = useState("");
+  const [proofMeta, setProofMeta] = useState<Record<string, ProofMetaClient>>({});
+  const [proofImages, setProofImages] = useState<Record<string, string>>({});
+  const [proofViewError, setProofViewError] = useState("");
+  const [proofViewBusy, setProofViewBusy] = useState(false);
+  const [proofKind, setProofKind] = useState("");
+  const [lightbox, setLightbox] = useState<{ url: string; kind: string } | null>(null);
+  const proofImagesRef = useRef<Record<string, string>>({});
   const previewRef = useRef("");
   const pageRef = useRef(1);
   const loadedPageRef = useRef(1);
@@ -446,15 +461,61 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       setTxNotes((prev) => [{ label, hash: result.hash }, ...prev]);
       setMessage(successCopy);
       await refresh();
+      return true;
     } catch (err) {
       setActionError(
         err instanceof LiveError || err instanceof WalletError
           ? err.message
           : "Something went wrong. Nothing was sent. Try again.",
       );
+      return false;
     } finally {
       setStage("");
       setBusyAction("");
+    }
+  }
+
+  async function loadProofPhotos() {
+    if (!wallet || id === null || proofViewBusy) return;
+    setProofViewBusy(true);
+    setProofViewError("");
+    try {
+      const meta = await fetchProofMeta(wallet, id);
+      const byKey: Record<string, ProofMetaClient> = {};
+      for (const entry of meta) byKey[`${entry.participant}:${entry.period}`] = entry;
+      setProofMeta(byKey);
+      const images: Record<string, string> = {};
+      const rowsToLoad = [...queueRows];
+      if (walletAddress && currentPeriod >= 0) {
+        rowsToLoad.push({
+          participant: { address: walletAddress } as LiveParticipant,
+          period: currentPeriod,
+          checkin: { status: "pending", proofHashHex: "" },
+        });
+      }
+      for (const row of rowsToLoad) {
+        const key = `${row.participant.address}:${row.period}`;
+        if (!byKey[key] || proofImagesRef.current[key]) continue;
+        images[key] = await fetchProofImageUrl(
+          wallet,
+          id,
+          row.participant.address,
+          row.period,
+        );
+      }
+      proofImagesRef.current = { ...proofImagesRef.current, ...images };
+      setProofImages(proofImagesRef.current);
+      if (meta.length === 0) {
+        setProofViewError(
+          "No proof files stored yet. Older check-ins only have a fingerprint on-chain. New check-ins will show here.",
+        );
+      }
+    } catch (err) {
+      setProofViewError(
+        err instanceof Error ? err.message : "Could not load proof.",
+      );
+    } finally {
+      setProofViewBusy(false);
     }
   }
 
@@ -496,6 +557,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
     setProofPreview("");
     if (!file) {
       setProofFile(null);
+      setProofKind("");
       return;
     }
     const check = await checkProofFile(file);
@@ -505,6 +567,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       return;
     }
     setProofError("");
+    setProofKind(check.kind ?? "");
     setProofFile(file);
     const url = URL.createObjectURL(file);
     previewRef.current = url;
@@ -1062,11 +1125,10 @@ export default function LiveChallenge({ idText }: { idText: string }) {
             Check in: {c.periodSecs === 86400 ? "day" : "period"} {currentPeriod + 1}
           </h2>
           <p className="panel-lede">
-            Post proof that you did it. Only a fingerprint of your proof (its
-            SHA-256 hash) goes on the network, so it cannot be swapped later.
-            The photo itself stays in this browser session. In the full
-            product, proof files are only shared with your referee and group
-            and delete 24 hours after the challenge ends.
+            Post proof that you did it. Your photo is stored privately for
+            your referee and group to see, and only a fingerprint of it
+            goes on the network, so it cannot be swapped later. It deletes
+            24 hours after the challenge ends.
           </p>
           {!wallet ? (
             <button type="button" className="btn btn-primary" onClick={onConnect}>
@@ -1080,7 +1142,73 @@ export default function LiveChallenge({ idText }: { idText: string }) {
           ) : myEntry.failed ? (
             <p className="notice">You have been marked failed, so check-ins are closed for you.</p>
           ) : myCheckinNow && myCheckinNow.status === "pending" ? (
-            <p className="notice">Proof sent for this period. Now the referee decides.</p>
+            <>
+              <p className="notice">Proof sent for this period. Now the referee decides.</p>
+              {wallet && !proofFile && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={proofViewBusy}
+                    onClick={() => void loadProofPhotos()}
+                  >
+                    {proofViewBusy ? "Loading..." : "Show my proof"}
+                  </button>
+                  {proofImages[`${me}:${currentPeriod}`] && (
+                    <button
+                      type="button"
+                      className="proof-square proof-square-btn"
+                      aria-label="Open my proof"
+                      onClick={() =>
+                        setLightbox({
+                          url: proofImages[`${me}:${currentPeriod}`],
+                          kind: proofMeta[`${me}:${currentPeriod}`]?.kind ?? "",
+                        })
+                      }
+                    >
+                      {isVideoKind(proofMeta[`${me}:${currentPeriod}`]?.kind) ? (
+                        <>
+                          <video src={proofImages[`${me}:${currentPeriod}`]} className="proof-thumb" muted playsInline preload="metadata" />
+                          <span className="proof-play" aria-hidden="true">▶</span>
+                        </>
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={proofImages[`${me}:${currentPeriod}`]} alt="My proof" className="proof-thumb" />
+                      )}
+                    </button>
+                  )}
+                </>
+              )}
+              {proofFile && wallet && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy}
+                  onClick={() =>
+                    void (async () => {
+                      try {
+                        await uploadProofPhoto({
+                          wallet,
+                          challengeId: id,
+                          period: currentPeriod,
+                          file: proofFile,
+                          description: cleanText(proofText, 500),
+                        });
+                        setMessage("Proof uploaded. Your referee can see it now.");
+                        setProofText("");
+                        await onProofFile(null);
+                      } catch (err) {
+                        setActionError(
+                          err instanceof Error ? err.message : "Proof upload failed. Try again.",
+                        );
+                      }
+                    })()
+                  }
+                >
+                  Retry proof upload for the referee
+                </button>
+              )}
+            </>
           ) : myCheckinNow && myCheckinNow.status === "confirmed" ? (
             <p className="notice">Approved for this period. See you next period.</p>
           ) : (
@@ -1096,14 +1224,46 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                     return;
                   }
                   setProofError("");
-                  const hash = proofFile
-                    ? await sha256HexBytes(await proofFile.arrayBuffer())
-                    : await sha256Hex(`${id.toString()}|${me}|period-${currentPeriod}|${text}`);
-                  await runAction(
+                  const file = proofFile;
+                  const period = currentPeriod;
+                  try {
+                    if (file && wallet) await ensureProofToken(wallet);
+                  } catch (err) {
+                    setProofError(
+                      err instanceof Error
+                        ? err.message
+                        : "Wallet proof failed. Nothing was sent.",
+                    );
+                    return;
+                  }
+                  const hash = file
+                    ? await sha256HexBytes(await file.arrayBuffer())
+                    : await sha256Hex(`${id.toString()}|${me}|period-${period}|${text}`);
+                  const sent = await runAction(
                     "Check-in submitted",
                     (hooks) => submitLiveCheckin(id, me, hash, hooks),
-                    "Proof sent. Now the referee decides.",
+                    file
+                      ? "Proof sent. Uploading your proof for the referee..."
+                      : "Proof sent. Now the referee decides.",
                   );
+                  if (!sent) return;
+                  if (file && wallet) {
+                    try {
+                      await uploadProofPhoto({
+                        wallet,
+                        challengeId: id,
+                        period,
+                        file,
+                        description: text,
+                      });
+                      setMessage("Proof sent. Your referee can see your proof now.");
+                    } catch (err) {
+                      setActionError(
+                        `Check-in is on-chain, but the proof upload failed: ${err instanceof Error ? err.message : "try again"}. Keep this page open and use the retry button below.`,
+                      );
+                      return;
+                    }
+                  }
                   setProofText("");
                   await onProofFile(null);
                 })();
@@ -1117,16 +1277,16 @@ export default function LiveChallenge({ idText }: { idText: string }) {
               )}
               <div className="field">
                 <label htmlFor="live-proof-photo">
-                  Proof photo <span className="hint">- up to 20MB, JPG, PNG, WebP, GIF, HEIC or AVIF</span>
+                  Proof photo or video <span className="hint">- photo up to 5MB, video up to 20MB</span>
                 </label>
                 <label className="upload-box" htmlFor="live-proof-photo">
                   <span className="upload-icon" aria-hidden="true">📷</span>
-                  <span>{proofFile ? "Tap to replace the photo" : "Tap to upload a photo"}</span>
+                  <span>{proofFile ? "Tap to replace" : "Tap to upload photo or video"}</span>
                 </label>
                 <input
                   id="live-proof-photo"
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,video/mp4,video/quicktime,video/webm"
                   capture="environment"
                   className="visually-hidden"
                   onChange={(e) => void onProofFile(e.target.files?.[0] ?? null)}
@@ -1134,8 +1294,15 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                 />
                 {proofFile && proofPreview && (
                   <div className="proof-preview">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={proofPreview} alt="Your proof photo preview" className="proof-thumb" />
+                    {isVideoKind(proofKind) ? (
+                      <span className="proof-square">
+                        <video src={proofPreview} className="proof-thumb" muted playsInline preload="metadata" />
+                        <span className="proof-play" aria-hidden="true">▶</span>
+                      </span>
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={proofPreview} alt="Your proof preview" className="proof-thumb" />
+                    )}
                     <span className="proof-file-meta">
                       {safeFileName(proofFile.name)} · {formatFileSize(proofFile.size)}
                     </span>
@@ -1179,7 +1346,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       )}
 
       <section className="panel" aria-labelledby="live-referee-heading">
-        <h2 id="live-referee-heading">Referee</h2>
+        <h2 id="live-referee-heading">Proof to review</h2>
         <p className="panel-lede">
           {isReferee
             ? "You are the referee. Your connected wallet matches the referee address set at creation. Approve or reject the proof below. Your wallet signs each decision."
@@ -1193,6 +1360,25 @@ export default function LiveChallenge({ idText }: { idText: string }) {
           </p>
         ) : (
           <>
+          {wallet && (isReferee || myEntry) && (
+            <div className="sim-controls">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={proofViewBusy}
+                onClick={() => void loadProofPhotos()}
+              >
+                {proofViewBusy ? "Loading proof..." : "Show proof"}
+              </button>
+              <span className="hint">
+                Only the referee and challenge group can see proof.
+                They delete 24 hours after the challenge ends.
+              </span>
+            </div>
+          )}
+          {proofViewError && (
+            <p className="notice" role="alert">{proofViewError}</p>
+          )}
           <ListControls
             idPrefix="live-referee-queue"
             label="proof items"
@@ -1227,12 +1413,59 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                   {c.periodSecs === 86400 ? "Day" : "Period"} {row.period + 1}
                 </strong>
                 <p className="proof hash">
-                  Proof fingerprint: {row.checkin.proofHashHex.slice(0, 24)}...
+                  Proof fingerprint: {row.checkin.proofHashHex.slice(0, 16)}...
                 </p>
-                <p className="proof">
-                  Ask the player to show you the photo or link that matches
-                  this fingerprint before you decide.
-                </p>
+                {proofImages[`${row.participant.address}:${row.period}`] ? (
+                  <>
+                    <button
+                      type="button"
+                      className="proof-square proof-square-btn"
+                      aria-label={`Open proof from ${shortAddress(row.participant.address)}`}
+                      onClick={() =>
+                        setLightbox({
+                          url: proofImages[`${row.participant.address}:${row.period}`],
+                          kind: proofMeta[`${row.participant.address}:${row.period}`]?.kind ?? "",
+                        })
+                      }
+                    >
+                      {isVideoKind(proofMeta[`${row.participant.address}:${row.period}`]?.kind) ? (
+                        <>
+                          <video
+                            src={proofImages[`${row.participant.address}:${row.period}`]}
+                            className="proof-thumb proof-thumb-large"
+                            muted
+                            playsInline
+                            preload="metadata"
+                          />
+                          <span className="proof-play" aria-hidden="true">▶</span>
+                        </>
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={proofImages[`${row.participant.address}:${row.period}`]}
+                          alt={`Proof from ${shortAddress(row.participant.address)}`}
+                          className="proof-thumb proof-thumb-large"
+                        />
+                      )}
+                    </button>
+                    {proofMeta[`${row.participant.address}:${row.period}`]?.description && (
+                      <p className="proof">
+                        {proofMeta[`${row.participant.address}:${row.period}`].description}
+                      </p>
+                    )}
+                    {proofMeta[`${row.participant.address}:${row.period}`] && (
+                      <p className="hint">
+                        Sent {formatExact(new Date(proofMeta[`${row.participant.address}:${row.period}`].submittedAt * 1000))}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="proof">
+                    Tap Show proof below. Your wallet signs once to
+                    prove you can view group proof. Nothing is sent to the
+                    network for viewing.
+                  </p>
+                )}
               </div>
               {!isReferee && (
                 <span className="pill">Waiting for referee</span>
@@ -1276,6 +1509,38 @@ export default function LiveChallenge({ idText }: { idText: string }) {
           </>
         )}
       </section>
+
+      {lightbox && (
+        <div
+          className="proof-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Proof viewer"
+          onClick={() => setLightbox(null)}
+        >
+          <button type="button" className="btn btn-ghost proof-lightbox-close" onClick={() => setLightbox(null)}>
+            Close
+          </button>
+          {isVideoKind(lightbox.kind) ? (
+            <video
+              src={lightbox.url}
+              className="proof-lightbox-media"
+              controls
+              autoPlay
+              playsInline
+              onClick={(e) => e.stopPropagation()}
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={lightbox.url}
+              alt="Proof full size"
+              className="proof-lightbox-media"
+              onClick={(e) => e.stopPropagation()}
+            />
+          )}
+        </div>
+      )}
 
       <section className="panel" aria-labelledby="live-settle-heading">
         <h2 id="live-settle-heading">Payouts</h2>

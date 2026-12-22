@@ -167,3 +167,19 @@ code, logs the full error to console, and shows plain copy per
 failure type. Approval popups are tied to the tap by preloading
 the kit chunk when the modal opens, and the connect wait times
 out at 90 seconds with popup guidance instead of hanging.
+
+
+## Live proof storage (22 Dec 2026)
+
+Proof photos (max 5MB) and videos (max 20MB) are stored on a
+Railway volume at /data/proofs, never public URLs. Upload requires
+a wallet-signature token (30 minutes, HMAC) and the file SHA-256
+must match the check-in fingerprint that wallet submitted
+on-chain, so proof cannot be stored under another wallet or
+swapped later. Fetching requires the same token and an on-chain
+check that the requester is referee, creator or participant.
+Magic-byte sniffing rejects SVG and renamed scripts. Files delete
+24 hours after the challenge ends via cleanup on proof requests.
+Known limit: cleanup is lazy, so a file can sit past 24 hours if
+nobody touches proof endpoints; it is still never served after
+expiry because reads check the end time first.
