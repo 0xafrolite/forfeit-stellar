@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ChallengeCard } from "../../components/ChallengeCards";
 import { useChallenges } from "../../lib/store";
@@ -26,8 +27,26 @@ const TABS: { key: ChallengeGroup; label: string; empty: string }[] = [
 ];
 
 export default function ChallengesPage() {
+  const router = useRouter();
   const { challenges, ready } = useChallenges();
   const [tab, setTab] = useState<ChallengeGroup>("active");
+  const [liveLookup, setLiveLookup] = useState("");
+  const [lookupError, setLookupError] = useState("");
+
+  function onLookup(ev: React.FormEvent) {
+    ev.preventDefault();
+    const text = liveLookup.trim();
+    // Accept a plain number or a pasted invite link ending in /live/<id>.
+    const match = text.match(/^(\d{1,19})$/) ?? text.match(/\/live\/(\d{1,19})(?:[/?#].*)?$/);
+    if (!match || BigInt(match[1]) <= 0n) {
+      setLookupError(
+        "Enter the live challenge number, like 3, or paste the invite link your friend sent you.",
+      );
+      return;
+    }
+    setLookupError("");
+    router.push(`/live/${BigInt(match[1]).toString()}`);
+  }
   const now = useMemo(() => new Date(), [challenges]);
 
   const grouped = useMemo(() => {
@@ -61,6 +80,43 @@ export default function ChallengesPage() {
         </div>
       </section>
 
+      <section className="panel" aria-labelledby="live-lookup-heading">
+        <h2 id="live-lookup-heading">Got a live invite?</h2>
+        <p className="panel-lede">
+          Live challenges run on Stellar testnet with test money only.
+          Paste the invite link or the challenge number to open it. The
+          list below is the free demo.
+        </p>
+        <form className="inline-form" onSubmit={onLookup} noValidate>
+          <div className="field">
+            <label htmlFor="live-lookup">Invite link or challenge number</label>
+            <input
+              id="live-lookup"
+              value={liveLookup}
+              maxLength={300}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setLiveLookup(e.target.value)}
+              placeholder="e.g. 3 or a link ending in /live/3"
+              aria-invalid={!!lookupError}
+              aria-describedby={lookupError ? "err-live-lookup" : undefined}
+            />
+          </div>
+          <button type="submit" className="btn btn-secondary">
+            Open live challenge
+          </button>
+        </form>
+        {lookupError && (
+          <p className="field-error u-mt-4" id="err-live-lookup" role="alert">
+            {lookupError}
+          </p>
+        )}
+      </section>
+
+      <h2 className="u-mt-8">Demo challenges</h2>
+      <p className="hint">
+        Free, in this browser, no wallet and no real money.
+      </p>
       <div className="tab-row" role="tablist" aria-label="Challenge status">
         {TABS.map((t) => (
           <button

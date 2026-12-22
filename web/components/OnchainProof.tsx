@@ -21,7 +21,7 @@ export default function OnchainProof() {
               className="hash proof-contract"
               href={ONCHAIN_PROOF.contractHref}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
             >
               {ONCHAIN_PROOF.contractId}
             </a>
@@ -40,7 +40,7 @@ export default function OnchainProof() {
                 className="hash proof-tx-link"
                 href={t.href}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 aria-label={`${t.label} transaction on Stellar Expert`}
               >
                 {shortHash(t.hash)} ↗
@@ -61,7 +61,7 @@ export default function OnchainProof() {
               className="hash charity-pool-address"
               href={CHARITY_WALLET_HREF}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               aria-label="Forfeit charity pool wallet on Stellar Expert"
             >
               {CHARITY_WALLET} ↗
@@ -74,7 +74,7 @@ export default function OnchainProof() {
         </p>
         <p className="proof-repo">
           See the full code and records on GitHub:{" "}
-          <a href={REPO_URL} target="_blank" rel="noreferrer">
+          <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
             github.com/Okiki3/forfeit-stellar ↗
           </a>
         </p>

@@ -12,13 +12,13 @@ target submission 28 Dec). Standalone project.
 
 > ⚠️ **No real money.** The web demo is simulated locally. The contract is
 > proven live on Stellar testnet (valueless XLM), contract
-> `CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5`, full loop
+> `CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ`, full loop
 > settled 22 Dec 2026 (see `DEPLOYMENT.md`). No mainnet until it is fully
 > functional and reviewed.
 
 ## Status / handoff
 
-_Last updated: 22 Dec 2026, founder feature round 5 (build day 1). This section is
+_Last updated: 22 Dec 2026, security hardening round (build day 1). This section is
 the living handoff, update it at every milestone so anyone (human or agent) can
 continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 
@@ -26,9 +26,9 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 - [x] Product spec + architecture: [`FORFEIT_OVERVIEW_ARCHITECTURE.md`](./FORFEIT_OVERVIEW_ARCHITECTURE.md)
 - [x] Demo participant renamed to Afrolite; founder real name removed from repo and site
 - [x] Toolchain: rustc 1.100.1 + stellar CLI 30.1.0 (`~/.cargo/bin`), soroban-sdk 30.1.0
-- [x] Soroban escrow contract (`contracts/forfeit/`), **18/18 unit tests pass**
+- [x] Soroban escrow contract (`contracts/forfeit/`), **29/29 unit tests pass**
   (`cargo test`, verified 22 Dec), WASM built via `stellar contract build`
-  (18,259 bytes, sha256 `7fa8120b…d3ad99`)
+  (24,972 bytes, sha256 `b0a80654...0103`)
 - [x] Live demo script (`scripts/demo.mjs`): friendbot-fund, deploy, create,
   4 join/stake, check-ins, referee confirms, 1 flakes, mark_failed, settle,
   balance verification, prints every tx hash. `NETWORK=testnet|futurenet`.
@@ -37,14 +37,13 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   https://web-production-7b601819.up.railway.app
 - [x] GitHub repo live: https://github.com/Okiki3/forfeit-stellar
   (first snapshot push `c8221f85`, 22 Dec)
-- [x] **Full loop proven live on testnet** (22 Dec): contract
-  `CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5`, 4 stake 20 XLM,
-  check-ins + referee confirms, 1 flakes, settle pays 3 finishers, dust to
-  charity, contract emptied. The WASM upload quoted 3,975.99 XLM resource fee
-  (testnet rent, about 9.3x the 429.5 XLM uint32 inner fee cap) and landed
-  via a CAP-66 fee-bump transaction, now built into `scripts/demo.mjs`.
-  Tx hashes in `DEPLOYMENT.md` / `scripts/deployment.json`. Web app wiring
-  point for the contract ID: `web/lib/onchain.ts`.
+- [x] **Full loop proven live on testnet** (22 Dec): current contract
+  `CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ` (security
+  hardening deploy, E2E scenarios in `scripts/e2e-results.json`). Earlier
+  testnet deploys proved the 4 x 20 XLM loop and are recorded as history
+  in `DEPLOYMENT.md`. Testnet rent makes WASM uploads quote far above the
+  inner fee cap; CAP-66 fee-bump transactions pay the resource fee, built
+  into the scripts. Web app wiring point: `web/lib/onchain.ts`.
 - [x] **Full loop proven live on futurenet** (22 Dec, earlier same day): contract
   `CDZXXNBLL7JN7VBIBYTRFXQNTO7Q44XIEVYNCZXFGC6X4U5HCNSSUSQK`, 4 stake 20 XLM,
   check-ins + referee confirms, 1 flakes, settle pays 3 finishers, dust to
@@ -111,10 +110,21 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   Live staking transactions from the connected wallet are still the
   next step.
 
+- [x] Security hardening round (22 Dec): full contract and web audit in
+  [`SECURITY.md`](./SECURITY.md). Asset fixed by owner in constructor,
+  referee-review grace so pending proof cannot be failed by a race, TTL
+  covers challenge life, safety caps (50 players, 90 days, start within
+  30 days), `leave()` refund before start, 29/29 contract tests. Official
+  Stellar Wallets Kit modal on desktop and mobile. Live staking wired:
+  create, join, leave, check-in, referee review, mark failed, settle and
+  cancel against the testnet contract from the connected wallet, demo
+  kept separate and labelled. E2E proof on testnet: 62 assertions, split,
+  charity, nobody-finishes, cancel and leave endings exact to the stroop,
+  attack transactions failed on-chain (`scripts/e2e-results.json`).
+
 ### In progress
-- [ ] Live wallet staking in the web app against the testnet contract
-  (proof section already wired to the testnet contract ID in
-  `web/lib/onchain.ts`; the playable challenge flow is still the free demo)
+- [ ] Founder real-wallet click-through on desktop and mobile
+- [ ] Demo video (script in the submission pack)
 
 ### Blockers
 - None for testnet deployment. Testnet rent pricing still quotes thousands of
@@ -234,7 +244,7 @@ testnet-only, valueless).
 
 ## Deployment
 
-- **Stellar testnet contract:** `CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5` (live 22 Dec 2026, full loop settled, see `DEPLOYMENT.md`)
+- **Stellar testnet contract:** `CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ` (live 22 Dec 2026, full loop settled, see `DEPLOYMENT.md`)
 - **Charity pool wallet (testnet):** `GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M`
   https://stellar.expert/explorer/testnet/account/GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M
 - **Contract owner (testnet):** `GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J`
@@ -246,7 +256,7 @@ event on-chain, then update `CHARITY_WALLET` in `web/lib/onchain.ts` and
 push so the footer shows the new wallet:
 
 ```bash
-stellar contract invoke --id CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5 \
+stellar contract invoke --id CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ \
   --source-account <owner-key> --network testnet \
   -- set_charity_wallet --new_wallet <YOUR_WALLET_ADDRESS>
 ```

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, ShareButton, StreakFlame } from "../../../components/ui";
 import type { Challenge, Participant } from "../../../lib/forfeit";
 import {
@@ -10,13 +10,13 @@ import {
   formatXlmApprox,
   formatXlmExact,
   formatFileSize,
-  MAX_PROOF_BYTES,
   potStroops,
   sha256Hex,
   sha256HexBytes,
   xlmToStroops,
 } from "../../../lib/forfeit";
 import { useChallenges } from "../../../lib/store";
+import { checkProofFile, cleanText, safeFileName } from "../../../lib/validate";
 import { formatExact, groupOf, startAtOf, timingLine } from "../../../lib/time";
 
 const CELL_SYMBOL: Record<string, string> = {
@@ -111,9 +111,20 @@ export default function ChallengePage({
   const [proofImages, setProofImages] = useState<Record<string, string>>({});
   const [, setLastHash] = useState("");
   const [tour, setTour] = useState(false);
+  const proofImagesRef = useRef<Record<string, string>>({});
+  const previewRef = useRef("");
 
   useEffect(() => {
     setTour(new URLSearchParams(window.location.search).get("tour") === "1");
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      for (const url of Object.values(proofImagesRef.current)) {
+        URL.revokeObjectURL(url);
+      }
+      if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    };
   }, []);
 
   const settlement = useMemo(
@@ -233,8 +244,10 @@ export default function ChallengePage({
 
   function onJoin(ev: React.FormEvent) {
     ev.preventDefault();
-    const name = joinName.trim();
+    const name = cleanText(joinName, 60);
     if (name.length < 2) return setJoinError("Enter a display name (at least 2 characters).");
+    if (c.participants.length >= 50)
+      return setJoinError("This challenge is full (50 players).");
     if (c.participants.some((p) => p.name.toLowerCase() === name.toLowerCase()))
       return setJoinError("That name is already in this challenge: one entry per person.");
     const amount = xlmToStroops(joinStake || formatXlmExact(stake));
@@ -261,38 +274,43 @@ export default function ChallengePage({
     );
   }
 
-  function onProofFile(file: File | null) {
-    if (proofPreview) URL.revokeObjectURL(proofPreview);
+  async function onProofFile(file: File | null) {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    previewRef.current = "";
+    setProofPreview("");
     if (!file) {
       setProofFile(null);
-      setProofPreview("");
       return;
     }
-    if (!file.type.startsWith("image/")) {
+    // Magic-byte sniffing, not the file name or browser MIME type:
+    // SVG and renamed scripts are rejected before any preview exists.
+    const check = await checkProofFile(file);
+    if (!check.ok) {
       setProofFile(null);
-      setProofPreview("");
-      return setProofError("Pick a photo. Images only for now.");
-    }
-    if (file.size > MAX_PROOF_BYTES) {
-      setProofFile(null);
-      setProofPreview("");
-      return setProofError("That file is over 20MB. Pick a smaller one.");
+      return setProofError(check.error ?? "Pick a photo.");
     }
     setProofError("");
     setProofFile(file);
-    setProofPreview(URL.createObjectURL(file));
+    const url = URL.createObjectURL(file);
+    previewRef.current = url;
+    setProofPreview(url);
   }
 
   async function onCheckin(ev: React.FormEvent) {
     ev.preventDefault();
-    const pid = checkinParticipant || eligibleForCheckin[0]?.id || "";
+    const pid =
+      eligibleForCheckin.find((p) => p.id === checkinParticipant)?.id ??
+      eligibleForCheckin[0]?.id ??
+      "";
     if (!pid) return setProofError("No active participant is waiting to check in today.");
-    if (!proofFile && proofText.trim().length < 3)
+    const proof = cleanText(proofText, 500);
+    if (!proofFile && proof.length < 3)
       return setProofError("Upload a proof photo, or describe your proof in a few words.");
-    if (proofFile && proofFile.size > MAX_PROOF_BYTES)
-      return setProofError("That file is over 20MB. Pick a smaller one.");
+    if (proofFile) {
+      const check = await checkProofFile(proofFile);
+      if (!check.ok) return setProofError(check.error ?? "Pick a photo.");
+    }
     setProofError("");
-    const proof = proofText.trim();
     // Hash the actual file bytes when a photo is attached, so the proof
     // cannot be swapped later. Text-only proof hashes the description.
     const hash = proofFile
@@ -301,15 +319,16 @@ export default function ChallengePage({
     const checkinId = `ci-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
     if (proofFile) {
       const url = URL.createObjectURL(proofFile);
-      setProofImages((prev) => ({ ...prev, [checkinId]: url }));
+      proofImagesRef.current = { ...proofImagesRef.current, [checkinId]: url };
+      setProofImages(proofImagesRef.current);
     }
     updateChallenge(c.id, (ch) => {
       ch.checkins.push({
         id: checkinId,
         participantId: pid,
         day: ch.currentDay,
-        proofText: proof || (proofFile ? proofFile.name : ""),
-        proofFileName: proofFile?.name,
+        proofText: proof || (proofFile ? safeFileName(proofFile.name) : ""),
+        proofFileName: proofFile ? safeFileName(proofFile.name) : undefined,
         proofFileSize: proofFile?.size,
         proofHash: hash,
         status: "pending",
@@ -321,8 +340,7 @@ export default function ChallengePage({
     });
     setLastHash(hash);
     setProofText("");
-    setProofFile(null);
-    setProofPreview("");
+    await onProofFile(null);
     setMessage(
       `Proof sent for ${nameOf(pid)}, day ${c.currentDay}. Now the referee decides.`,
     );
@@ -332,7 +350,7 @@ export default function ChallengePage({
     <>
       <section className="challenge-head">
         <span className="pill pill-live">
-          {c.isDemo ? "Demo challenge" : "Your challenge"} ·{" "}
+          {c.isDemo ? "Demo challenge" : "Your demo challenge"} · no real money ·{" "}
           {c.mode === "split" ? "Winners split the pot" : "Losers pay charity"}
         </span>
         <h1>{c.title}</h1>
@@ -573,7 +591,7 @@ export default function ChallengePage({
                   <a
                     href={proofImages[ci.id]}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="proof-thumb-link"
                     aria-label={`View ${nameOf(ci.participantId)} proof photo larger`}
                   >
@@ -636,7 +654,7 @@ export default function ChallengePage({
                 <label htmlFor="checkin-participant">Checking in as</label>
                 <select
                   id="checkin-participant"
-                  value={checkinParticipant || eligibleForCheckin[0].id}
+                  value={eligibleForCheckin.find((p) => p.id === checkinParticipant)?.id ?? eligibleForCheckin[0].id}
                   onChange={(e) => setCheckinParticipant(e.target.value)}
                 >
                   {eligibleForCheckin.map((p) => (
@@ -649,7 +667,7 @@ export default function ChallengePage({
               </div>
               <div className="field">
                 <label htmlFor="proof-photo">
-                  Proof photo <span className="hint">- up to 20MB</span>
+                  Proof photo <span className="hint">- up to 20MB, JPG, PNG, WebP, GIF, HEIC or AVIF</span>
                 </label>
                 <label className="upload-box" htmlFor="proof-photo">
                   <span className="upload-icon" aria-hidden="true">📷</span>
@@ -662,10 +680,10 @@ export default function ChallengePage({
                 <input
                   id="proof-photo"
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif"
                   capture="environment"
                   className="visually-hidden"
-                  onChange={(e) => onProofFile(e.target.files?.[0] ?? null)}
+                  onChange={(e) => void onProofFile(e.target.files?.[0] ?? null)}
                   aria-describedby="proof-retention"
                 />
                 {proofFile && proofPreview && (
@@ -677,12 +695,12 @@ export default function ChallengePage({
                       className="proof-thumb"
                     />
                     <span className="proof-file-meta">
-                      {proofFile.name} · {formatFileSize(proofFile.size)}
+                      {safeFileName(proofFile.name)} · {formatFileSize(proofFile.size)}
                     </span>
                     <button
                       type="button"
                       className="btn btn-ghost btn-small"
-                      onClick={() => onProofFile(null)}
+                      onClick={() => void onProofFile(null)}
                     >
                       Remove
                     </button>
@@ -696,6 +714,7 @@ export default function ChallengePage({
                 <input
                   id="proof"
                   value={proofText}
+                  maxLength={500}
                   onChange={(e) => setProofText(e.target.value)}
                   placeholder="e.g. 50 push ups done at 7:12am"
                   aria-invalid={!!proofError}
@@ -748,6 +767,7 @@ export default function ChallengePage({
               <input
                 id="join-name"
                 value={joinName}
+                maxLength={60}
                 onChange={(e) => setJoinName(e.target.value)}
                 placeholder="e.g. Tobi, from the gym"
                 aria-invalid={!!joinError}
@@ -760,6 +780,7 @@ export default function ChallengePage({
                 id="join-stake"
                 inputMode="decimal"
                 value={joinStake}
+                maxLength={20}
                 onChange={(e) => setJoinStake(e.target.value)}
                 placeholder={formatXlmExact(stake)}
                 aria-invalid={!!joinError}

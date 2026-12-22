@@ -70,7 +70,9 @@ export const STROOPS_PER_XLM = 10_000_000n;
 /** Parse a user-entered XLM amount ("20", "2.5", "0.0000001") into stroops. Null if invalid. */
 export function xlmToStroops(input: string): bigint | null {
   const trimmed = input.trim();
-  if (!/^\d+(\.\d{1,7})?$/.test(trimmed)) return null;
+  // Whole part capped at 12 digits so a pasted monster number can
+  // never build an absurd BigInt or a broken display.
+  if (!/^\d{1,12}(\.\d{1,7})?$/.test(trimmed)) return null;
   const [whole, frac = ""] = trimmed.split(".");
   const stroops =
     BigInt(whole) * STROOPS_PER_XLM + BigInt(frac.padEnd(7, "0") || "0");
@@ -241,7 +243,6 @@ export async function sha256HexBytes(bytes: ArrayBuffer): Promise<string> {
     .join("");
 }
 
-export const MAX_PROOF_BYTES = 20 * 1024 * 1024; // 20MB
 
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -249,6 +250,3 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function isStellarAddress(value: string): boolean {
-  return /^G[A-Z2-7]{55}$/.test(value.trim());
-}

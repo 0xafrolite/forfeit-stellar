@@ -1,7 +1,7 @@
 # Forfeit: deployment record
 
-_Last updated: 22 Dec 2026, 15:29 UTC (founder corrections round 3). Testnet is live
-(see below); no mainnet without founder approval after the MVP is fully functional._
+_Last updated: 22 Dec 2026, security hardening round. Testnet is live
+(see below); no mainnet without founder approval. See SECURITY.md._
 
 ## GitHub
 
@@ -10,7 +10,38 @@ _Last updated: 22 Dec 2026, 15:29 UTC (founder corrections round 3). Testnet is 
 - Pushes are snapshot commits via the GitHub connector; local git history is
   also kept in this directory.
 
-## Stellar testnet, charity pool policy deploy (22 Dec 2026, round 3)
+## Stellar testnet, security hardening deploy (22 Dec 2026, current)
+
+Contract audit fixes deployed and proven end to end. Full findings in
+`SECURITY.md`, scenario record in `scripts/e2e-results.json`, reproduce
+with `node scripts/e2e.mjs` (deploys a fresh contract each run).
+
+- Contract: `CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ`
+  https://stellar.expert/explorer/testnet/contract/CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ
+- Owner: `GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J` (reused)
+- Charity pool wallet: `GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M` (reused, footer unchanged)
+- Asset fixed in constructor: XLM SAC `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`, verified via `get_asset`
+- WASM: 24,972 bytes, sha256 `b0a8065441a388dc8d49d3d409621344f26636cda80fdcdd9270811d3ceb0103`
+- Upload tx: `c3e970dc277d5bb4d70491f390644a30be5a7f961769f1c90052d3789ab29835`
+- Deploy tx: `3eaa4ba49a2ef66c8a7103a097a4115509078ae9e33e7bd26a8919f6e32b850e`
+- Owner set_charity_wallet tx: `c5c85bee788f37f40219128ef9fac1cbb31f1ac621e8bcd166e3d86452a09c51`
+- E2E: 62 assertions, 63 txs. Split settle `7848ac9f...`, charity settle
+  `9019c0a3...`, nobody-finishes settle `964d8633...`, cancel `a087883f...`,
+  leave `ab0c677f...`, non-referee confirm FAILED `4f20bf8d...`, non-owner
+  charity change FAILED `ebd1aa23...`, second settle pays 0 `b0808d50...`.
+  Balance deltas exact to the stroop, final contract balance 0,
+  challenge_count 5 (E2E history visible on the live contract).
+- Rent note: first deploy of a new WASM hash quoted about 142,247 XLM min
+  resource fee because the constructor extends instance and code entries
+  to max TTL and testnet rent is steep. The E2E script pools Friendbot
+  accounts into a deployer to cover it. Later deploys of the same WASM
+  quote about 316 XLM once code TTL is extended. `scripts/demo.mjs` does
+  not pool, so use the E2E script as the proven deploy path for a fresh
+  WASM hash.
+
+The charity-policy contract below is superseded by this deploy.
+
+## Stellar testnet, charity pool policy deploy (superseded) (22 Dec 2026, round 3)
 
 Founder decision: the charity pool is the project's own public wallet,
 set only by the owner. The contract was changed (charity fixed in the

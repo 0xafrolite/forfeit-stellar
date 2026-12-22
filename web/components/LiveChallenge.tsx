@@ -23,15 +23,18 @@ import {
   explorerTx,
   fetchBalanceStroops,
   fetchCheckin,
+  fetchContractAsset,
   fetchLiveChallenge,
   fetchParticipants,
   fundWithFriendbot,
   joinLive,
+  leaveLive,
   LiveError,
   markFailedLive,
   rejectLiveCheckin,
   settleLive,
   submitLiveCheckin,
+  XLM_SAC,
   type LiveChallenge as LiveChallengeData,
   type LiveCheckin,
   type LiveParticipant,
@@ -86,6 +89,9 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   const [txNotes, setTxNotes] = useState<TxNote[]>([]);
   const [balance, setBalance] = useState<bigint | null>(null);
   const [funding, setFunding] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [createdHash, setCreatedHash] = useState("");
+  const [contractAsset, setContractAsset] = useState<string | null>(null);
 
   const [proofText, setProofText] = useState("");
   const [proofFile, setProofFile] = useState<File | null>(null);
@@ -114,28 +120,49 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       return;
     }
     try {
-      const [data, people] = await Promise.all([
+      const [data, people, asset] = await Promise.all([
         fetchLiveChallenge(id),
         fetchParticipants(id),
+        fetchContractAsset(),
       ]);
+      setContractAsset(asset);
       setChallenge(data);
       setParticipants(people);
       setLoadError("");
       // Load check-in state for every player and period so the grid
       // and the referee panel show real contract state.
       const entries: Record<string, LiveCheckin | null> = {};
+      // Only periods that have started can hold a check-in. Fetching
+      // every future period for every player would hammer the RPC
+      // (50 players x 366 periods) for guaranteed empty answers.
+      const now = Math.floor(Date.now() / 1000);
+      const elapsed =
+        now < data.startTime
+          ? 0
+          : Math.min(
+              data.numPeriods,
+              Math.floor((now - data.startTime) / data.periodSecs) + 1,
+            );
+      const jobs = people.flatMap((p) =>
+        Array.from({ length: elapsed }, (_, period) => ({ p, period })),
+      );
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < jobs.length) {
+          const job = jobs[cursor++];
+          try {
+            entries[`${job.p.address}:${job.period}`] = await fetchCheckin(
+              id,
+              job.p.address,
+              job.period,
+            );
+          } catch {
+            entries[`${job.p.address}:${job.period}`] = null;
+          }
+        }
+      };
       await Promise.all(
-        people.flatMap((p) =>
-          Array.from({ length: data.numPeriods }, (_, period) =>
-            fetchCheckin(id, p.address, period)
-              .then((ci) => {
-                entries[`${p.address}:${period}`] = ci;
-              })
-              .catch(() => {
-                entries[`${p.address}:${period}`] = null;
-              }),
-          ),
-        ),
+        Array.from({ length: Math.min(8, jobs.length) }, () => worker()),
       );
       setCheckins(entries);
     } catch (err) {
@@ -152,6 +179,13 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Arriving from the create page: ?created=<tx hash>. Only a plain
+  // 64 character hex hash is ever shown or linked.
+  useEffect(() => {
+    const hash = new URLSearchParams(window.location.search).get("created") ?? "";
+    if (/^[0-9a-f]{64}$/.test(hash)) setCreatedHash(hash);
+  }, []);
 
   useEffect(() => {
     if (!wallet) {
@@ -199,6 +233,8 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   }
 
   async function onConnect() {
+    if (connecting) return;
+    setConnecting(true);
     setActionError("");
     try {
       await connectWallet();
@@ -206,6 +242,8 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       setActionError(
         err instanceof WalletError ? err.message : "Connection failed. Try again.",
       );
+    } finally {
+      setConnecting(false);
     }
   }
 
@@ -415,6 +453,21 @@ export default function LiveChallenge({ idText }: { idText: string }) {
           </div>
         </div>
 
+        {createdHash && (
+          <p className="success" role="status">
+            Challenge created on Stellar testnet. This link is your invite
+            link, share it before the challenge starts. Creation
+            transaction:{" "}
+            <a
+              className="hash"
+              href={explorerTx(createdHash)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {createdHash.slice(0, 10)}...{createdHash.slice(-6)} on explorer
+            </a>
+          </p>
+        )}
         {message && (
           <p className="success" role="status" aria-live="polite">{message}</p>
         )}
@@ -442,6 +495,15 @@ export default function LiveChallenge({ idText }: { idText: string }) {
           </ul>
         )}
       </section>
+
+      {contractAsset !== null && contractAsset !== XLM_SAC && (
+        <p className="notice" role="alert">
+          Warning: this contract stakes a different asset than testnet XLM
+          ({contractAsset.slice(0, 6)}...{contractAsset.slice(-6)}). Do not
+          join until this is checked. Nothing here can move real money, it
+          is testnet only.
+        </p>
+      )}
 
       <section className="panel" aria-labelledby="live-wallet-heading">
         <h2 id="live-wallet-heading">Your wallet</h2>
@@ -598,7 +660,28 @@ export default function LiveChallenge({ idText }: { idText: string }) {
             The referee cannot join.
           </p>
           {myEntry ? (
-            <p className="notice">You are in. Check-ins open when the challenge starts.</p>
+            <>
+              <p className="notice">You are in. Check-ins open when the challenge starts.</p>
+              <div className="sim-controls">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={busy}
+                  onClick={() =>
+                    void runAction(
+                      "Left challenge",
+                      (hooks) => leaveLive(id, wallet!.address, hooks),
+                      "You left and your stake was refunded in full. You can join again before it starts.",
+                    )
+                  }
+                >
+                  {busyAction === "Left challenge"
+                    ? "Leaving..."
+                    : "Leave and get my stake back"}
+                </button>
+                <span className="hint">Only before it starts. Full refund.</span>
+              </div>
+            </>
           ) : isReferee ? (
             <p className="notice">You are the referee, so you cannot join this challenge.</p>
           ) : participants.length >= c.maxParticipants ? (
@@ -858,13 +941,19 @@ export default function LiveChallenge({ idText }: { idText: string }) {
               </thead>
               <tbody>
                 {participants.map((p) => {
+                  // Mirror the contract: pending proof counts as
+                  // possibly confirmable, so a slow referee can never
+                  // cause an unfair failure marking.
+                  const remainingPeriods = ended
+                    ? 0
+                    : Math.max(0, c.numPeriods - Math.max(currentPeriod, 0));
+                  const reachable =
+                    p.confirmedCheckins + p.pendingCheckins + remainingPeriods;
                   const canMarkFailed =
                     c.status === "open" && wallet && !p.failed &&
-                    p.confirmedCheckins < c.requiredCheckins &&
-                    (ended ||
-                      p.confirmedCheckins +
-                        Math.max(0, c.numPeriods - Math.max(currentPeriod, 0)) <
-                        c.requiredCheckins);
+                    started &&
+                    p.confirmedCheckins + p.pendingCheckins < c.requiredCheckins &&
+                    reachable < c.requiredCheckins;
                   return (
                     <tr key={p.address}>
                       <td>
@@ -913,6 +1002,18 @@ export default function LiveChallenge({ idText }: { idText: string }) {
           </div>
         )}
 
+        {c.status === "open" && ended && c.pendingCheckins > 0 && (
+          <p className="notice" role="status">
+            Payouts are waiting on the referee. {c.pendingCheckins} proof
+            {c.pendingCheckins === 1 ? " is" : "s are"} still unreviewed, so
+            payouts unlock as soon as the referee approves or rejects{" "}
+            {c.pendingCheckins === 1 ? "it" : "them"}, or on{" "}
+            {formatExact(new Date((c.endTime + 3 * 86400) * 1000))} at the
+            latest (3 days after the end), whichever comes first. This
+            stops anyone paying out early and turning on-time proof into a
+            failure.
+          </p>
+        )}
         {c.status === "settled" && (
           <p className="success" role="status">
             Winners paid by the contract. {finishers.length} finisher
@@ -951,6 +1052,9 @@ export default function LiveChallenge({ idText }: { idText: string }) {
             <span className="hint">
               Anyone can trigger payouts after the end. The contract decides
               who gets what.
+              {c.pendingCheckins > 0
+                ? ` ${c.pendingCheckins} proof still waiting for the referee, so payouts wait until the referee reviews it, or up to 3 days after the end.`
+                : ""}
             </span>
           </div>
         )}
@@ -959,6 +1063,9 @@ export default function LiveChallenge({ idText }: { idText: string }) {
             Payouts unlock after {formatExact(new Date(c.endTime * 1000))}.
             Players who can no longer reach {c.requiredCheckins} check-ins
             can be marked failed by anyone.
+            {c.pendingCheckins > 0
+              ? ` ${c.pendingCheckins} proof is waiting for the referee. If it is still unreviewed at the end, payouts wait for the referee, up to 3 extra days.`
+              : ""}
           </p>
         )}
       </section>

@@ -1,0 +1,1090 @@
+{
+  "network": "testnet",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "xlmSac": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "startedAt": "2026-12-22T16:35:21.869Z",
+  "status": "pass",
+  "contractId": "CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ",
+  "owner": "GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J",
+  "charityWallet": "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
+  "ownerCharityKeysReused": true,
+  "wasm": {
+    "path": "/home/hatch/workspace/forfeit-stellar/contracts/forfeit/target/wasm32v1-none/release/forfeit.wasm",
+    "sizeBytes": 24972,
+    "sha256": "b0a8065441a388dc8d49d3d409621344f26636cda80fdcdd9270811d3ceb0103"
+  },
+  "accounts": {
+    "owner": "GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J",
+    "charity": "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
+    "deployer": "GC4IO5RQ66NMOFUAF2HK2SSN7HRSLOF2P6LWIPXWRXSCG2SHGDLSW4R3",
+    "creator": "GCFHS453T54RBEL7CQV6ZW4WHG3KXAKH74XPHXJTN3XS5TAY57UW655K",
+    "referee": "GCICXOVA6F7ZURVKP7P5FYFHDR6SNCQDDJ6WIXG7R6UO34GJO5UDYMST",
+    "settler": "GAR6Y5CKUGOVKLD7BXD6VA7RU6BD4IO45IUPXTQDBQRRVNHOSDH7D54B",
+    "attacker": "GAEBDUPN3VB4IJFPTCHDE4S4U5KKPIADZ6AHJEW4KUTCUGYJSDRN5POI",
+    "lateJoiner": "GAIROCKSAASZPOHDDNUG2KS52GIVELJKRT7UAB3OV7PNJLUQQTVH5DCE",
+    "a1": "GBTOBH7PQCELAXEJ7AAXQDA7QRKYKLQB56NT4TAGTRKFBUSJBF2KN3IA",
+    "a2": "GAMDWCTEE6A7WLQZGLINZYLMA5DFAB2V7JMVQGNCTHKRXCDPVPGABUQH",
+    "a3": "GA2TWQTCQM5U6VJLDNTJZBTPHRNCQ2JRTTDBUJ54NFX34OAUYUJK7CQ7",
+    "a4": "GBBSI4546FHJLGMSYKEG55LD5U347FABK76WYYHHAX3R43GBETACRDWA",
+    "b1": "GC7FT4FCX6CYGFJNOP7NKG7U6TQEM3K6VOBEPVZ6N2SK23KZDVXKXAGE",
+    "b2": "GB2PS72VLUSER57TW6VJKQ4MHEVEGUIGM6HRRFWQF57QVQ7IEB73BA5L",
+    "b3": "GAXLXOOKA4XT3OYVRS6KTO2L4B652CW6FP7SUYGZAB7EGNGK3H5SF66T",
+    "c1": "GBVMGHAJRVMOXQTHIW3PUJB7ELM37SWHL7BJX4U37PUHLE3I4K45TXF7",
+    "c2": "GCEI7KC77M62CEVBEKMYXBWHTWU4QAURSNFWDUUKMHGBWIKT4BLQSMO6",
+    "d1": "GAGZ3EENHTEE6RPCUW2NWQTMNBI56ENZT6I3BTHTN6LJJM7PDXLXT6NV",
+    "d2": "GBKHZOKBTTKPJSZM4L6DRV6JVTACGD7RAEVQLNDAP35WMDB4X6GQ6A4E",
+    "d3": "GDT7Y463SVBM4MAKP5LWDV62E44ZHSABEZYFZVQ75RRJTP4WYWBLFBW3",
+    "e1": "GCFILTOP2X3MFU33RZNIMHXUGEZLTNWF3X7XE2DHWYQD5BPBZDI6L6CF",
+    "e2": "GC3N22QNUOXTT3HSATVCMM6XHWUMLA24P3KKWPYCEXCINXJDWWGQ6753",
+    "pool1": "GD5OSBMQW3HS54KQPK7T5LPSBSAQCRGQ3XWGEX5GGQTT6YVUZ6AXOYI7",
+    "pool2": "GC5QDWNRAADRIGKZ7Q5XLL6SPVT7MDYX7GK3TULKDDVAJX4CQOOO2G42",
+    "pool3": "GCZFMCPOWZDAPZR5IWLEPBOYKNVAFABI2UPTKOLOND3ATYWLZWNC6YN4",
+    "pool4": "GBEFZM3UV75FHNVK77GRJQIRUE6CUGDVZU3BZHQRIYZBCHXZB4QVCP3B",
+    "pool5": "GAKPT3K3JMHP7MTETN4QDMKRLF3E6VLLH65GNRH4PBCGPPRXYB5NYFR3",
+    "pool6": "GBRM562FC7F4ZRSJHCAXQZBMAT3V7EBUQF5TB4HAK6HR6HHRDPER4NL6",
+    "pool7": "GAGJ2OKWUPB6VDD4PD46SBJUPDXFWNG45H7ZDCYU5JY7VVZTKFJVBJHO",
+    "pool8": "GCXIBAE4BCQRLH7ZD5NAZ2XHBM4WFZ3HCGD3OP2RDYKDFKMVUTAFUHJW",
+    "pool9": "GBJWORNADIE67SNNOHLCSK4JRTA6RKGCQ5PP6XPAXYVTARK3SVZ7VURQ",
+    "pool10": "GCZQZVOKB7WWXDZXN7NM5RLCNTLIVKQPFJAQJXBQO6D6AHSPLRIM6PCJ",
+    "pool11": "GDLGOES65ZAC3CE4NSEDMM67XSDTVQM3PI3YP53VEKIJVLTOC7OIK35F",
+    "pool12": "GDL4LMBA4CEN5ZK3VUILTVLS4CUA52L5S2OTGU7A5TQQNALROCCZUOIX",
+    "pool13": "GDSHBPAT3V2ZW5DXTBKC2TTOANIIK4TWJOQVMZRANZSRMVVQEO64GTK4",
+    "pool14": "GDT4SEZ7JAHNFRZXCX6DGQ6YBYU32J7GZY3YQUBDLNO3VLUAUQXRTXDI",
+    "pool15": "GDTS6VN2KFWXOTTO4FDPKYDVCFMPTWMZVACKLEZM7ANWBFQKEXG3WOMK",
+    "pool16": "GAXTB7XBABF42C4GALKDVH7PUYAUF73JSLOIP7CNQPPWIQC7WGEM7623",
+    "pool17": "GBFDZEO72LHAJS7GB2OI63TQSO4AJUUSAY5TLB57Z4FKLEDX2QRSWYIZ",
+    "pool18": "GCQM3ZPCXNUISL7EJ24EF7LTHFA5IPYHRB6VSEQYF276DIGT42RZJ7FY"
+  },
+  "txs": [
+    {
+      "scenario": null,
+      "label": "pool funding pool5 to deployer",
+      "hash": "f1790bd6bc6417e9de01af0de1378c9a3b5da62c1cc161dcdfed6394ecda249f",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/f1790bd6bc6417e9de01af0de1378c9a3b5da62c1cc161dcdfed6394ecda249f"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool1 to deployer",
+      "hash": "be30142c6cfb8fa0b26525994c90ba4c1c91bdb9776c0167a9bad8ec78a65115",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/be30142c6cfb8fa0b26525994c90ba4c1c91bdb9776c0167a9bad8ec78a65115"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool2 to deployer",
+      "hash": "ba58004a647973eb27a35b8225f925cde5d6dab2082bb8dbe7a013e20744bb01",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/ba58004a647973eb27a35b8225f925cde5d6dab2082bb8dbe7a013e20744bb01"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool6 to deployer",
+      "hash": "8ebdae5d172f2043301243dc5df60fc42c83402e28598ffa095d1da9c7d8e146",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/8ebdae5d172f2043301243dc5df60fc42c83402e28598ffa095d1da9c7d8e146"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool3 to deployer",
+      "hash": "cb45b48cc6be364246b851a73d71d27bd15db4b25f745cab0c9c350744391e37",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/cb45b48cc6be364246b851a73d71d27bd15db4b25f745cab0c9c350744391e37"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool4 to deployer",
+      "hash": "003f5aa12489a30bf4cd5d5c538b6376fb55c5a34e3bdea5118ae31feab26889",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/003f5aa12489a30bf4cd5d5c538b6376fb55c5a34e3bdea5118ae31feab26889"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool11 to deployer",
+      "hash": "92abffdc6c854f250f7ea14544d60e5cd3fa286713b968d4d497b2134d37a278",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/92abffdc6c854f250f7ea14544d60e5cd3fa286713b968d4d497b2134d37a278"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool9 to deployer",
+      "hash": "972e572e61895dfaee5d1d73bc0aae5de2f2da4c4911fda82dbf2fa5ebc785a2",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/972e572e61895dfaee5d1d73bc0aae5de2f2da4c4911fda82dbf2fa5ebc785a2"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool12 to deployer",
+      "hash": "6d79ae5fbcddc9ae2f55cb1a365570e6d48e90488d5ee307629875741b993f1e",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/6d79ae5fbcddc9ae2f55cb1a365570e6d48e90488d5ee307629875741b993f1e"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool10 to deployer",
+      "hash": "dfdc03555fd9554db79261af04730b972c935a92dcff9054fcc4194d46ec9fe5",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/dfdc03555fd9554db79261af04730b972c935a92dcff9054fcc4194d46ec9fe5"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool7 to deployer",
+      "hash": "3640658d8ba28d5a042d54c46f48f275dd31748a2bf3489cc6ff32463f4b03c9",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/3640658d8ba28d5a042d54c46f48f275dd31748a2bf3489cc6ff32463f4b03c9"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool8 to deployer",
+      "hash": "7b645332b888aa3baac2ad72fb257d9a32590b4ccf87fc10508a082488fd79b8",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/7b645332b888aa3baac2ad72fb257d9a32590b4ccf87fc10508a082488fd79b8"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool17 to deployer",
+      "hash": "04267827abe71c4e38ffa5c1b8fef7634d0ffab5707c275a227f30adeb875085",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/04267827abe71c4e38ffa5c1b8fef7634d0ffab5707c275a227f30adeb875085"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool15 to deployer",
+      "hash": "c2cbf7e67e6b80ff6805a7953e88457c5de719d7630a8efa3ddaba412a0b5146",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/c2cbf7e67e6b80ff6805a7953e88457c5de719d7630a8efa3ddaba412a0b5146"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool16 to deployer",
+      "hash": "2f47e93680c7e768d11badc75b211bb12d0d57da82c2aee4ab25ad77d7fee3cd",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/2f47e93680c7e768d11badc75b211bb12d0d57da82c2aee4ab25ad77d7fee3cd"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool18 to deployer",
+      "hash": "a023c4a95b7cfb50073a433ef2e1540f3af2a6284f37bd0944229ce5f265157a",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/a023c4a95b7cfb50073a433ef2e1540f3af2a6284f37bd0944229ce5f265157a"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool13 to deployer",
+      "hash": "3ea8e03b2333d6dd5d6a1a6c7c4277005dfc3bab76c92e47a2501e5c6c785c6c",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/3ea8e03b2333d6dd5d6a1a6c7c4277005dfc3bab76c92e47a2501e5c6c785c6c"
+    },
+    {
+      "scenario": null,
+      "label": "pool funding pool14 to deployer",
+      "hash": "e2960fe0e3e57a32bb794a542faf1ae4a32b337169498a2a56779ac4171252ea",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/e2960fe0e3e57a32bb794a542faf1ae4a32b337169498a2a56779ac4171252ea"
+    },
+    {
+      "scenario": null,
+      "label": "upload wasm",
+      "hash": "c3e970dc277d5bb4d70491f390644a30be5a7f961769f1c90052d3789ab29835",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/c3e970dc277d5bb4d70491f390644a30be5a7f961769f1c90052d3789ab29835"
+    },
+    {
+      "scenario": null,
+      "label": "deploy contract",
+      "hash": "3eaa4ba49a2ef66c8a7103a097a4115509078ae9e33e7bd26a8919f6e32b850e",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/3eaa4ba49a2ef66c8a7103a097a4115509078ae9e33e7bd26a8919f6e32b850e"
+    },
+    {
+      "scenario": "h",
+      "label": "set_charity_wallet by non-owner (must fail)",
+      "hash": "ebd1aa230d4725dd39f137b710bd233758a8229dfaab58c07b8511bfc8e6cf8c",
+      "status": "FAILED",
+      "link": "https://stellar.expert/explorer/testnet/tx/ebd1aa230d4725dd39f137b710bd233758a8229dfaab58c07b8511bfc8e6cf8c"
+    },
+    {
+      "scenario": "h",
+      "label": "set_charity_wallet by owner (same wallet)",
+      "hash": "c5c85bee788f37f40219128ef9fac1cbb31f1ac621e8bcd166e3d86452a09c51",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/c5c85bee788f37f40219128ef9fac1cbb31f1ac621e8bcd166e3d86452a09c51"
+    },
+    {
+      "scenario": "a",
+      "label": "create_challenge E2E split ending",
+      "hash": "37d479792b08ba0141e25e60179cafc016e17e385ba6fd1bb8f283621df24c76",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/37d479792b08ba0141e25e60179cafc016e17e385ba6fd1bb8f283621df24c76"
+    },
+    {
+      "scenario": "b",
+      "label": "create_challenge E2E charity ending",
+      "hash": "9f04b2e11eff3f30143f7d165b7832364aa8d2d8f6b0f7b4148bffc822ddc7a4",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/9f04b2e11eff3f30143f7d165b7832364aa8d2d8f6b0f7b4148bffc822ddc7a4"
+    },
+    {
+      "scenario": "c",
+      "label": "create_challenge E2E nobody finishes",
+      "hash": "c0e0d48f6d05d1da48bd9be46cabf2d42a12db53556424b06267ec70e65e440a",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/c0e0d48f6d05d1da48bd9be46cabf2d42a12db53556424b06267ec70e65e440a"
+    },
+    {
+      "scenario": "a",
+      "label": "join a1 challenge 1",
+      "hash": "d08a184fe3dc17f0b107a597ee85f484695b8f9a5e7658156dddebf710da3fe2",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/d08a184fe3dc17f0b107a597ee85f484695b8f9a5e7658156dddebf710da3fe2"
+    },
+    {
+      "scenario": "b",
+      "label": "join b1 challenge 2",
+      "hash": "fd1d38d9aee7bd3f675836e3b70ab5663058f353f7180b0b01ef3b488c4466fb",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/fd1d38d9aee7bd3f675836e3b70ab5663058f353f7180b0b01ef3b488c4466fb"
+    },
+    {
+      "scenario": "b",
+      "label": "join b2 challenge 2",
+      "hash": "7b5a1cbe3cf5a86afc10191aefd70348249037213290c968def7ecf2ee740d61",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/7b5a1cbe3cf5a86afc10191aefd70348249037213290c968def7ecf2ee740d61"
+    },
+    {
+      "scenario": "a",
+      "label": "join a4 challenge 1",
+      "hash": "7f5c371642c7d988da906df95e23f7eddf8237c01287d811ea550a354b8da271",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/7f5c371642c7d988da906df95e23f7eddf8237c01287d811ea550a354b8da271"
+    },
+    {
+      "scenario": "a",
+      "label": "join a2 challenge 1",
+      "hash": "04d093dc42bc16fcfca19c1552f5015fe303475a7d11d774c269d7324e9b1231",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/04d093dc42bc16fcfca19c1552f5015fe303475a7d11d774c269d7324e9b1231"
+    },
+    {
+      "scenario": "c",
+      "label": "join c1 challenge 3",
+      "hash": "7a45163e2aea1c17947dcf22dffd0a2ff1e70142e021062dd152c68e2de4bdfc",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/7a45163e2aea1c17947dcf22dffd0a2ff1e70142e021062dd152c68e2de4bdfc"
+    },
+    {
+      "scenario": "b",
+      "label": "join b3 challenge 2",
+      "hash": "9636600c001a15009d3975ebd0e2234cc84ca58bdf82ec729f8f4e5f99c998e6",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/9636600c001a15009d3975ebd0e2234cc84ca58bdf82ec729f8f4e5f99c998e6"
+    },
+    {
+      "scenario": "c",
+      "label": "join c2 challenge 3",
+      "hash": "5873fe56e60a1612fcbd4312b18ca1fea402db5f993ee7557295182abe57426e",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/5873fe56e60a1612fcbd4312b18ca1fea402db5f993ee7557295182abe57426e"
+    },
+    {
+      "scenario": "a",
+      "label": "join a3 challenge 1",
+      "hash": "096ad2a4f5dab42ac44048efa6d60d0a6197822ad0a790bbe1640be6fea4cebf",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/096ad2a4f5dab42ac44048efa6d60d0a6197822ad0a790bbe1640be6fea4cebf"
+    },
+    {
+      "scenario": "a",
+      "label": "submit_checkin a1 challenge 1",
+      "hash": "045356584da909403858f0d5439d8cbdeffcbb38efe4365a0d8bc72445dd9b0d",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/045356584da909403858f0d5439d8cbdeffcbb38efe4365a0d8bc72445dd9b0d"
+    },
+    {
+      "scenario": "a",
+      "label": "submit_checkin a3 challenge 1",
+      "hash": "12dcf7bd8f2e5b6013f7a4b4334143f5c716ba6f2b177725d8d6816f0b803255",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/12dcf7bd8f2e5b6013f7a4b4334143f5c716ba6f2b177725d8d6816f0b803255"
+    },
+    {
+      "scenario": "b",
+      "label": "submit_checkin b1 challenge 2",
+      "hash": "609c83da88fad6247cd40558456c37a7aa3a16148ccfc51d83a89324488e9acc",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/609c83da88fad6247cd40558456c37a7aa3a16148ccfc51d83a89324488e9acc"
+    },
+    {
+      "scenario": "b",
+      "label": "submit_checkin b2 challenge 2",
+      "hash": "26b2db184e875bcc367b5b5b655067b7185d15bf25508500bf64b195563f8034",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/26b2db184e875bcc367b5b5b655067b7185d15bf25508500bf64b195563f8034"
+    },
+    {
+      "scenario": "a",
+      "label": "submit_checkin a2 challenge 1",
+      "hash": "a415d26d4499c3d6b195612401cb7e19b83b5eeed3279e5fc0e4dafbd0aea55e",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/a415d26d4499c3d6b195612401cb7e19b83b5eeed3279e5fc0e4dafbd0aea55e"
+    },
+    {
+      "scenario": "g",
+      "label": "confirm_checkin by non-referee (must fail)",
+      "hash": "4f20bf8d31fb94ccfbec2ae8db8d106e399f152043b98ff9c7a56cd9c4eb64de",
+      "status": "FAILED",
+      "link": "https://stellar.expert/explorer/testnet/tx/4f20bf8d31fb94ccfbec2ae8db8d106e399f152043b98ff9c7a56cd9c4eb64de"
+    },
+    {
+      "scenario": "g",
+      "label": "confirm_checkin a1 challenge 1 by referee",
+      "hash": "728d6a09cfde88ca2bdec190ee9911d2bd78feeab7dc6c554679cf98c99b5adf",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/728d6a09cfde88ca2bdec190ee9911d2bd78feeab7dc6c554679cf98c99b5adf"
+    },
+    {
+      "scenario": "g",
+      "label": "confirm_checkin a2 challenge 1 by referee",
+      "hash": "f85a85811f315b5eb5cc1c2b13a67081a5b0857b58aa86e27988a5d931a1aa09",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/f85a85811f315b5eb5cc1c2b13a67081a5b0857b58aa86e27988a5d931a1aa09"
+    },
+    {
+      "scenario": "g",
+      "label": "confirm_checkin a3 challenge 1 by referee",
+      "hash": "64dcf6780744e03b800c3bb761571395d72a8b7a7975a14d7eca0abcb06da116",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/64dcf6780744e03b800c3bb761571395d72a8b7a7975a14d7eca0abcb06da116"
+    },
+    {
+      "scenario": "b",
+      "label": "confirm_checkin b1 challenge 2 by referee",
+      "hash": "18b0fea0693648af21368721975cee6205e027973825e3291346e80d943b3b2a",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/18b0fea0693648af21368721975cee6205e027973825e3291346e80d943b3b2a"
+    },
+    {
+      "scenario": "b",
+      "label": "confirm_checkin b2 challenge 2 by referee",
+      "hash": "58d61dceb240ca7cdc6ae7233197c9aec7e72e695f858b322f47ae75bc4a7d32",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/58d61dceb240ca7cdc6ae7233197c9aec7e72e695f858b322f47ae75bc4a7d32"
+    },
+    {
+      "scenario": "a",
+      "label": "mark_failed a4",
+      "hash": "d8d712974d3a708e69ddcf8330eb3f65c75b8a5e3f4112a706d824112d0de605",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/d8d712974d3a708e69ddcf8330eb3f65c75b8a5e3f4112a706d824112d0de605"
+    },
+    {
+      "scenario": "c",
+      "label": "mark_failed c1",
+      "hash": "89fbdffd0c0fdad90286ce8c3b5e4548650b06b506d17414bdac5bea1cb3350b",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/89fbdffd0c0fdad90286ce8c3b5e4548650b06b506d17414bdac5bea1cb3350b"
+    },
+    {
+      "scenario": "c",
+      "label": "mark_failed c2",
+      "hash": "7432f9a33a8c7114500724dd77cb431d82ee63248a2d43f85f49a26f5d082189",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/7432f9a33a8c7114500724dd77cb431d82ee63248a2d43f85f49a26f5d082189"
+    },
+    {
+      "scenario": "b",
+      "label": "mark_failed b3",
+      "hash": "82a05238c3019ec56ccedd0681a149ae777762d545d8d16a39b77d7a6f468c31",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/82a05238c3019ec56ccedd0681a149ae777762d545d8d16a39b77d7a6f468c31"
+    },
+    {
+      "scenario": "a",
+      "label": "settle a split",
+      "hash": "7848ac9f7cb713b2cd8f67a3800791d1d244af55a8205ddd7eb7245134e2105b",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/7848ac9f7cb713b2cd8f67a3800791d1d244af55a8205ddd7eb7245134e2105b"
+    },
+    {
+      "scenario": "j",
+      "label": "settle a again (idempotent)",
+      "hash": "b0808d50d145c4b53d046d2b206829379fe4cf61902474eebb0fc2f00440c1de",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/b0808d50d145c4b53d046d2b206829379fe4cf61902474eebb0fc2f00440c1de"
+    },
+    {
+      "scenario": "b",
+      "label": "settle b charity mode",
+      "hash": "9019c0a3c7639e0e806b4845b323f7da70f066e4c442b8960e6c2956f46e7c9e",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/9019c0a3c7639e0e806b4845b323f7da70f066e4c442b8960e6c2956f46e7c9e"
+    },
+    {
+      "scenario": "c",
+      "label": "settle c nobody finishes",
+      "hash": "964d863310f6632f092946c16be050232067ca616568a2ad576ce6a67ce1d3b7",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/964d863310f6632f092946c16be050232067ca616568a2ad576ce6a67ce1d3b7"
+    },
+    {
+      "scenario": "d",
+      "label": "create_challenge E2E cancel before start",
+      "hash": "b53964021adb6ec3078bd1f4a276b30228303dabf64ec14528e9b24cf913776c",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/b53964021adb6ec3078bd1f4a276b30228303dabf64ec14528e9b24cf913776c"
+    },
+    {
+      "scenario": "e",
+      "label": "create_challenge E2E leave before start",
+      "hash": "7adb7913103b9a8d76482468f140541fb068dbf6615574b93ef600f3b63d4eeb",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/7adb7913103b9a8d76482468f140541fb068dbf6615574b93ef600f3b63d4eeb"
+    },
+    {
+      "scenario": "d",
+      "label": "join d2 challenge 4",
+      "hash": "7c1d2b9454c7ddad7da400991a6861e7ad27d2181da8bb9270c44999a7ed5914",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/7c1d2b9454c7ddad7da400991a6861e7ad27d2181da8bb9270c44999a7ed5914"
+    },
+    {
+      "scenario": "d",
+      "label": "join d1 challenge 4",
+      "hash": "243a416e43a182506293c957c35102b76cac50952f8bdf8e0c5aae57265df8ba",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/243a416e43a182506293c957c35102b76cac50952f8bdf8e0c5aae57265df8ba"
+    },
+    {
+      "scenario": "e",
+      "label": "join e1 challenge 5",
+      "hash": "2d39a89d6d759b3d612d57642a84b2976118d6a4758f17d9fb2c6eabe72b567b",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/2d39a89d6d759b3d612d57642a84b2976118d6a4758f17d9fb2c6eabe72b567b"
+    },
+    {
+      "scenario": "d",
+      "label": "join d3 challenge 4",
+      "hash": "5a9bad1cdbe75f7e119db2e402b4bf32e451e77b4cea9acd9b5801ee9549db4c",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/5a9bad1cdbe75f7e119db2e402b4bf32e451e77b4cea9acd9b5801ee9549db4c"
+    },
+    {
+      "scenario": "e",
+      "label": "join e2 challenge 5",
+      "hash": "75782bc4a8cacdfed08c5d8b436881e3ad3bb05100283a29757e551c85e54508",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/75782bc4a8cacdfed08c5d8b436881e3ad3bb05100283a29757e551c85e54508"
+    },
+    {
+      "scenario": "e",
+      "label": "leave e1 before start (settler pays fee)",
+      "hash": "ab0c677f4fec75446e51583a768ef837ab44fd0778f481a29a43f00cde7a8e00",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/ab0c677f4fec75446e51583a768ef837ab44fd0778f481a29a43f00cde7a8e00"
+    },
+    {
+      "scenario": "e",
+      "label": "cancel e after leave",
+      "hash": "8193fb76d6a9d11db426d2ec5900aadbd19a5a7219052abc628d5d335b28645e",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/8193fb76d6a9d11db426d2ec5900aadbd19a5a7219052abc628d5d335b28645e"
+    },
+    {
+      "scenario": "d",
+      "label": "cancel d before start",
+      "hash": "a087883f73e093fef740ac647f850c946039307dda7db259e48c49af0b84e716",
+      "status": "SUCCESS",
+      "link": "https://stellar.expert/explorer/testnet/tx/a087883f73e093fef740ac647f850c946039307dda7db259e48c49af0b84e716"
+    }
+  ],
+  "scenarios": {
+    "a": {
+      "status": "pass",
+      "txHashes": [
+        "37d479792b08ba0141e25e60179cafc016e17e385ba6fd1bb8f283621df24c76",
+        "d08a184fe3dc17f0b107a597ee85f484695b8f9a5e7658156dddebf710da3fe2",
+        "7f5c371642c7d988da906df95e23f7eddf8237c01287d811ea550a354b8da271",
+        "04d093dc42bc16fcfca19c1552f5015fe303475a7d11d774c269d7324e9b1231",
+        "096ad2a4f5dab42ac44048efa6d60d0a6197822ad0a790bbe1640be6fea4cebf",
+        "045356584da909403858f0d5439d8cbdeffcbb38efe4365a0d8bc72445dd9b0d",
+        "12dcf7bd8f2e5b6013f7a4b4334143f5c716ba6f2b177725d8d6816f0b803255",
+        "a415d26d4499c3d6b195612401cb7e19b83b5eeed3279e5fc0e4dafbd0aea55e",
+        "d8d712974d3a708e69ddcf8330eb3f65c75b8a5e3f4112a706d824112d0de605",
+        "7848ac9f7cb713b2cd8f67a3800791d1d244af55a8205ddd7eb7245134e2105b"
+      ],
+      "assertions": [
+        {
+          "name": "contract balance baseline is 0",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "contract balance after a+b+c joins equals summed pots",
+          "expected": "710000015",
+          "actual": "710000015",
+          "pass": true
+        },
+        {
+          "name": "contract balance before settle a (pooled a+b+c)",
+          "expected": "710000015",
+          "actual": "710000015",
+          "pass": true
+        },
+        {
+          "name": "finisher a1 delta equals exact share",
+          "expected": "133333334",
+          "actual": "133333334",
+          "pass": true
+        },
+        {
+          "name": "finisher a2 delta equals exact share",
+          "expected": "133333334",
+          "actual": "133333334",
+          "pass": true
+        },
+        {
+          "name": "finisher a3 delta equals exact share",
+          "expected": "133333334",
+          "actual": "133333334",
+          "pass": true
+        },
+        {
+          "name": "flake a4 delta is 0",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "charity delta equals dust",
+          "expected": "2",
+          "actual": "2",
+          "pass": true
+        },
+        {
+          "name": "contract delta equals minus pot a",
+          "expected": "-400000004",
+          "actual": "-400000004",
+          "pass": true
+        },
+        {
+          "name": "contract balance after settle a is pooled b+c",
+          "expected": "310000011",
+          "actual": "310000011",
+          "pass": true
+        },
+        {
+          "name": "challenge_count is 5",
+          "expected": "5",
+          "actual": "5",
+          "pass": true
+        },
+        {
+          "name": "final contract balance is 0",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        }
+      ],
+      "notes": []
+    },
+    "b": {
+      "status": "pass",
+      "txHashes": [
+        "9f04b2e11eff3f30143f7d165b7832364aa8d2d8f6b0f7b4148bffc822ddc7a4",
+        "fd1d38d9aee7bd3f675836e3b70ab5663058f353f7180b0b01ef3b488c4466fb",
+        "7b5a1cbe3cf5a86afc10191aefd70348249037213290c968def7ecf2ee740d61",
+        "9636600c001a15009d3975ebd0e2234cc84ca58bdf82ec729f8f4e5f99c998e6",
+        "609c83da88fad6247cd40558456c37a7aa3a16148ccfc51d83a89324488e9acc",
+        "26b2db184e875bcc367b5b5b655067b7185d15bf25508500bf64b195563f8034",
+        "18b0fea0693648af21368721975cee6205e027973825e3291346e80d943b3b2a",
+        "58d61dceb240ca7cdc6ae7233197c9aec7e72e695f858b322f47ae75bc4a7d32",
+        "82a05238c3019ec56ccedd0681a149ae777762d545d8d16a39b77d7a6f468c31",
+        "9019c0a3c7639e0e806b4845b323f7da70f066e4c442b8960e6c2956f46e7c9e"
+      ],
+      "assertions": [
+        {
+          "name": "finisher b1 delta equals stake back exact",
+          "expected": "70000003",
+          "actual": "70000003",
+          "pass": true
+        },
+        {
+          "name": "finisher b2 delta equals stake back exact",
+          "expected": "70000003",
+          "actual": "70000003",
+          "pass": true
+        },
+        {
+          "name": "flake b3 delta is 0",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "charity delta equals forfeited stake exact",
+          "expected": "70000003",
+          "actual": "70000003",
+          "pass": true
+        },
+        {
+          "name": "contract delta equals minus pot b",
+          "expected": "-210000009",
+          "actual": "-210000009",
+          "pass": true
+        },
+        {
+          "name": "contract balance after settle b is pot c only",
+          "expected": "100000002",
+          "actual": "100000002",
+          "pass": true
+        }
+      ],
+      "notes": []
+    },
+    "c": {
+      "status": "pass",
+      "txHashes": [
+        "c0e0d48f6d05d1da48bd9be46cabf2d42a12db53556424b06267ec70e65e440a",
+        "7a45163e2aea1c17947dcf22dffd0a2ff1e70142e021062dd152c68e2de4bdfc",
+        "5873fe56e60a1612fcbd4312b18ca1fea402db5f993ee7557295182abe57426e",
+        "89fbdffd0c0fdad90286ce8c3b5e4548650b06b506d17414bdac5bea1cb3350b",
+        "7432f9a33a8c7114500724dd77cb431d82ee63248a2d43f85f49a26f5d082189",
+        "964d863310f6632f092946c16be050232067ca616568a2ad576ce6a67ce1d3b7"
+      ],
+      "assertions": [
+        {
+          "name": "participant c1 delta is 0",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "participant c2 delta is 0",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "charity delta equals whole pot exact",
+          "expected": "100000002",
+          "actual": "100000002",
+          "pass": true
+        },
+        {
+          "name": "contract delta equals minus pot c",
+          "expected": "-100000002",
+          "actual": "-100000002",
+          "pass": true
+        },
+        {
+          "name": "contract balance back to baseline 0",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        }
+      ],
+      "notes": []
+    },
+    "d": {
+      "status": "pass",
+      "txHashes": [
+        "b53964021adb6ec3078bd1f4a276b30228303dabf64ec14528e9b24cf913776c",
+        "7c1d2b9454c7ddad7da400991a6861e7ad27d2181da8bb9270c44999a7ed5914",
+        "243a416e43a182506293c957c35102b76cac50952f8bdf8e0c5aae57265df8ba",
+        "5a9bad1cdbe75f7e119db2e402b4bf32e451e77b4cea9acd9b5801ee9549db4c",
+        "a087883f73e093fef740ac647f850c946039307dda7db259e48c49af0b84e716"
+      ],
+      "assertions": [
+        {
+          "name": "contract balance after d+e joins equals summed pots",
+          "expected": "170000039",
+          "actual": "170000039",
+          "pass": true
+        },
+        {
+          "name": "participant d1 refund delta equals stake exact",
+          "expected": "30000007",
+          "actual": "30000007",
+          "pass": true
+        },
+        {
+          "name": "participant d2 refund delta equals stake exact",
+          "expected": "30000007",
+          "actual": "30000007",
+          "pass": true
+        },
+        {
+          "name": "participant d3 refund delta equals stake exact",
+          "expected": "30000007",
+          "actual": "30000007",
+          "pass": true
+        },
+        {
+          "name": "charity delta is 0 on cancel d",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "contract delta equals minus pot d",
+          "expected": "-90000021",
+          "actual": "-90000021",
+          "pass": true
+        },
+        {
+          "name": "contract balance back to baseline 0",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        }
+      ],
+      "notes": []
+    },
+    "e": {
+      "status": "pass",
+      "txHashes": [
+        "7adb7913103b9a8d76482468f140541fb068dbf6615574b93ef600f3b63d4eeb",
+        "2d39a89d6d759b3d612d57642a84b2976118d6a4758f17d9fb2c6eabe72b567b",
+        "75782bc4a8cacdfed08c5d8b436881e3ad3bb05100283a29757e551c85e54508",
+        "ab0c677f4fec75446e51583a768ef837ab44fd0778f481a29a43f00cde7a8e00",
+        "8193fb76d6a9d11db426d2ec5900aadbd19a5a7219052abc628d5d335b28645e"
+      ],
+      "assertions": [
+        {
+          "name": "leaver e1 refund delta equals stake exact",
+          "expected": "40000009",
+          "actual": "40000009",
+          "pass": true
+        },
+        {
+          "name": "remaining e2 delta is 0 on leave",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "charity delta is 0 on leave",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "contract delta equals minus one stake on leave",
+          "expected": "-40000009",
+          "actual": "-40000009",
+          "pass": true
+        },
+        {
+          "name": "e2 refund delta equals stake exact on cancel",
+          "expected": "40000009",
+          "actual": "40000009",
+          "pass": true
+        },
+        {
+          "name": "e1 delta is 0 on cancel after leaving",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "charity delta is 0 on cancel e",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "contract delta equals minus remaining stake",
+          "expected": "-40000009",
+          "actual": "-40000009",
+          "pass": true
+        },
+        {
+          "name": "contract balance after e done is pot d only",
+          "expected": "90000021",
+          "actual": "90000021",
+          "pass": true
+        }
+      ],
+      "notes": []
+    },
+    "f": {
+      "status": "pass",
+      "txHashes": [],
+      "assertions": [
+        {
+          "name": "late join after start simulation rejected",
+          "expected": "true",
+          "actual": "true",
+          "detail": "HostError: Error(Contract, #7)",
+          "pass": true
+        },
+        {
+          "name": "late join after start error is JoiningClosed (code 7)",
+          "expected": "true",
+          "actual": "true",
+          "detail": "HostError: Error(Contract, #7)",
+          "pass": true
+        }
+      ],
+      "notes": [
+        "late join after start: proven by simulation only, not submitted. Simulation error: HostError: Error(Contract, #7)"
+      ]
+    },
+    "g": {
+      "status": "pass",
+      "txHashes": [
+        "4f20bf8d31fb94ccfbec2ae8db8d106e399f152043b98ff9c7a56cd9c4eb64de",
+        "728d6a09cfde88ca2bdec190ee9911d2bd78feeab7dc6c554679cf98c99b5adf",
+        "f85a85811f315b5eb5cc1c2b13a67081a5b0857b58aa86e27988a5d931a1aa09",
+        "64dcf6780744e03b800c3bb761571395d72a8b7a7975a14d7eca0abcb06da116"
+      ],
+      "assertions": [
+        {
+          "name": "confirm_checkin by non-referee (must fail) requires auth from GCICXOVA6F7ZURVKP7P5FYFHDR6SNCQDDJ6WIXG7R6UO34GJO5UDYMST",
+          "expected": "true",
+          "actual": "true",
+          "detail": "required: GCICXOVA6F7ZURVKP7P5FYFHDR6SNCQDDJ6WIXG7R6UO34GJO5UDYMST",
+          "pass": true
+        },
+        {
+          "name": "confirm_checkin by non-referee (must fail) rejected on-chain",
+          "expected": "true",
+          "actual": "true",
+          "detail": "status FAILED hash 4f20bf8d31fb94ccfbec2ae8db8d106e399f152043b98ff9c7a56cd9c4eb64de",
+          "pass": true
+        }
+      ],
+      "notes": [
+        "confirm_checkin by non-referee (must fail): simulation succeeds only assuming auth from GCICXOVA6F7ZURVKP7P5FYFHDR6SNCQDDJ6WIXG7R6UO34GJO5UDYMST; submitting signed only by attacker GAEBDUPN3VB4IJFPTCHDE4S4U5KKPIADZ6AHJEW4KUTCUGYJSDRN5POI must fail on-chain.",
+        "Referee confirms succeeded for a1, a2, a3 (recorded under g) and b1, b2 (under b)."
+      ]
+    },
+    "h": {
+      "status": "pass",
+      "txHashes": [
+        "ebd1aa230d4725dd39f137b710bd233758a8229dfaab58c07b8511bfc8e6cf8c",
+        "c5c85bee788f37f40219128ef9fac1cbb31f1ac621e8bcd166e3d86452a09c51"
+      ],
+      "assertions": [
+        {
+          "name": "get_owner is persisted owner",
+          "expected": "GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J",
+          "actual": "GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J",
+          "pass": true
+        },
+        {
+          "name": "get_charity_wallet is public pool wallet",
+          "expected": "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
+          "actual": "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
+          "pass": true
+        },
+        {
+          "name": "get_asset is XLM SAC fixed at deploy",
+          "expected": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "actual": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          "pass": true
+        },
+        {
+          "name": "set_charity_wallet by non-owner (must fail) requires auth from GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J",
+          "expected": "true",
+          "actual": "true",
+          "detail": "required: GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J",
+          "pass": true
+        },
+        {
+          "name": "set_charity_wallet by non-owner (must fail) rejected on-chain",
+          "expected": "true",
+          "actual": "true",
+          "detail": "status FAILED hash ebd1aa230d4725dd39f137b710bd233758a8229dfaab58c07b8511bfc8e6cf8c",
+          "pass": true
+        },
+        {
+          "name": "charity wallet unchanged after attack",
+          "expected": "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
+          "actual": "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
+          "pass": true
+        },
+        {
+          "name": "charity wallet still same after owner set",
+          "expected": "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
+          "actual": "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
+          "pass": true
+        },
+        {
+          "name": "charity balance unchanged by owner set",
+          "expected": "100000000002",
+          "actual": "100000000002",
+          "pass": true
+        },
+        {
+          "name": "final charity wallet is public pool wallet",
+          "expected": "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
+          "actual": "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
+          "pass": true
+        }
+      ],
+      "notes": [
+        "set_charity_wallet by non-owner (must fail): simulation succeeds only assuming auth from GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J; submitting signed only by attacker GAEBDUPN3VB4IJFPTCHDE4S4U5KKPIADZ6AHJEW4KUTCUGYJSDRN5POI must fail on-chain."
+      ]
+    },
+    "i": {
+      "status": "pass",
+      "txHashes": [],
+      "assertions": [
+        {
+          "name": "double join a1 simulation rejected",
+          "expected": "true",
+          "actual": "true",
+          "detail": "HostError: Error(Contract, #4)",
+          "pass": true
+        },
+        {
+          "name": "double join a1 error is AlreadyJoined (code 4)",
+          "expected": "true",
+          "actual": "true",
+          "detail": "HostError: Error(Contract, #4)",
+          "pass": true
+        }
+      ],
+      "notes": [
+        "double join a1: proven by simulation only, not submitted. Simulation error: HostError: Error(Contract, #4)"
+      ]
+    },
+    "j": {
+      "status": "pass",
+      "txHashes": [
+        "b0808d50d145c4b53d046d2b206829379fe4cf61902474eebb0fc2f00440c1de"
+      ],
+      "assertions": [
+        {
+          "name": "settle before end simulation rejected",
+          "expected": "true",
+          "actual": "true",
+          "detail": "HostError: Error(Contract, #16)",
+          "pass": true
+        },
+        {
+          "name": "settle before end error is SettlementTooEarly (code 16)",
+          "expected": "true",
+          "actual": "true",
+          "detail": "HostError: Error(Contract, #16)",
+          "pass": true
+        },
+        {
+          "name": "second settle delta 0 for GBTOBH7PQCELAXEJ7AAXQDA7QRKYKLQB56NT4TAGTRKFBUSJBF2KN3IA",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "second settle delta 0 for GAMDWCTEE6A7WLQZGLINZYLMA5DFAB2V7JMVQGNCTHKRXCDPVPGABUQH",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "second settle delta 0 for GA2TWQTCQM5U6VJLDNTJZBTPHRNCQ2JRTTDBUJ54NFX34OAUYUJK7CQ7",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "second settle delta 0 for GBBSI4546FHJLGMSYKEG55LD5U347FABK76WYYHHAX3R43GBETACRDWA",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "second settle delta 0 for GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        },
+        {
+          "name": "second settle delta 0 for CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ",
+          "expected": "0",
+          "actual": "0",
+          "pass": true
+        }
+      ],
+      "notes": [
+        "settle before end: proven by simulation only, not submitted. Simulation error: HostError: Error(Contract, #16)"
+      ]
+    }
+  },
+  "summary": [
+    {
+      "scenario": "a",
+      "status": "pass",
+      "assertions": 12,
+      "txs": 10
+    },
+    {
+      "scenario": "b",
+      "status": "pass",
+      "assertions": 6,
+      "txs": 10
+    },
+    {
+      "scenario": "c",
+      "status": "pass",
+      "assertions": 5,
+      "txs": 6
+    },
+    {
+      "scenario": "d",
+      "status": "pass",
+      "assertions": 7,
+      "txs": 5
+    },
+    {
+      "scenario": "e",
+      "status": "pass",
+      "assertions": 9,
+      "txs": 5
+    },
+    {
+      "scenario": "f",
+      "status": "pass",
+      "assertions": 2,
+      "txs": 0
+    },
+    {
+      "scenario": "g",
+      "status": "pass",
+      "assertions": 2,
+      "txs": 4
+    },
+    {
+      "scenario": "h",
+      "status": "pass",
+      "assertions": 9,
+      "txs": 2
+    },
+    {
+      "scenario": "i",
+      "status": "pass",
+      "assertions": 2,
+      "txs": 0
+    },
+    {
+      "scenario": "j",
+      "status": "pass",
+      "assertions": 8,
+      "txs": 1
+    }
+  ],
+  "fundingPool": {
+    "count": 18,
+    "perAccountXlm": 9990,
+    "destination": "GC4IO5RQ66NMOFUAF2HK2SSN7HRSLOF2P6LWIPXWRXSCG2SHGDLSW4R3",
+    "reason": "Constructor extends instance and code entries to maximum TTL; testnet deploy resource fee quotes roughly 142k XLM, above one Friendbot account."
+  },
+  "deployerBalanceBeforeDeployStroops": "1898200000000",
+  "uploadTx": "c3e970dc277d5bb4d70491f390644a30be5a7f961769f1c90052d3789ab29835",
+  "deployTx": "3eaa4ba49a2ef66c8a7103a097a4115509078ae9e33e7bd26a8919f6e32b850e",
+  "setCharityWalletTx": "c5c85bee788f37f40219128ef9fac1cbb31f1ac621e8bcd166e3d86452a09c51",
+  "finishedAt": "2026-12-22T16:39:38.380Z"
+}

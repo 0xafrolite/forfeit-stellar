@@ -75,7 +75,8 @@ export default function ProfilePage() {
         </h1>
         <p className="lede">
           Every challenge, streak and failure on the record. Finish your
-          challenges and your reputation grows.
+          challenges and your reputation grows. This board is from the
+          free demo in this browser.
         </p>
       </section>
 
@@ -148,7 +149,7 @@ export default function ProfilePage() {
                         }`}
                       >
                         {ch.status}
-                        {ch.isDemo ? " · demo" : ""}
+                        {" · demo"}
                       </span>
                     </li>
                   ))}

@@ -13,12 +13,21 @@
  * referee cannot choose it. The owner can rotate it with
  * set_charity_wallet, which emits an on-chain event.
  *
+ * Asset policy: the staking asset (native XLM SAC) is fixed in the
+ * constructor at deploy. create_challenge takes no asset argument, so a
+ * creator cannot point a challenge at a fake or fee-on-transfer token.
+ *
+ * Keys: if scripts/.demo-keys.json already exists its accounts are reused
+ * (in particular the owner and the public charity pool wallet stay the
+ * same across deployments). Fresh keys are only generated for roles that
+ * are missing from that file.
+ *
  * Prints every tx hash and writes scripts/deployment.json (no secrets).
  * Demo secret keys go to scripts/.demo-keys.json (gitignored, testnet-only,
  * valueless). NEVER point this at mainnet.
  *
  * Usage: node demo.mjs [path-to-forfeit.wasm]
- * Env:   PERIOD_SECS (default 40), START_DELAY_SECS (default 75)
+ * Env:   PERIOD_SECS (default 60), START_DELAY_SECS (default 75)
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -81,12 +90,35 @@ function findWasm() {
 }
 
 async function fund(kp, label) {
+  try {
+    await server.getAccount(kp.publicKey());
+    log(`reuse existing funded ${label} ${kp.publicKey()}`);
+    return;
+  } catch {
+    // Account does not exist yet, fund it via Friendbot below.
+  }
   const res = await fetch(`${FRIENDBOT}/?addr=${kp.publicKey()}`);
   if (!res.ok) throw new Error(`Friendbot failed for ${label}: ${res.status} ${await res.text()}`);
   log(`funded ${label} ${kp.publicKey()}`);
 }
 
 const UINT32_MAX = 4294967295n; // max inner tx fee in stroops (~429.5 XLM)
+
+/**
+ * Simulation resources are exact for the state at simulation time. A
+ * concurrent tx touching the same entries (parallel joins) can grow the
+ * write bytes past the simulated amount and fail the budget check, so
+ * buffer instructions and read/write bytes as well as the fee.
+ */
+function bufferedSorobanData(sim, resourceFee, scaleNum, scaleDen) {
+  const data = sim.transactionData.build();
+  const r = data.resources;
+  const scale = (n, add) => Math.ceil((Number(n) * scaleNum) / scaleDen) + add;
+  return new SorobanDataBuilder(data)
+    .setResources(scale(r.instructions, 100000), scale(r.diskReadBytes, 10000), scale(r.writeBytes, 10000))
+    .setResourceFee(resourceFee)
+    .build();
+}
 
 /** Build, simulate, assemble, sign, send, and wait for a Soroban tx. */
 async function invoke(sourceKp, operation, label) {
@@ -100,9 +132,28 @@ async function invoke(sourceKp, operation, label) {
     throw new Error(`${label} simulation failed: ${sim.error}`);
   }
   const minResourceFee = BigInt(sim.minResourceFee);
+  // Buffer the resource fee: TTL-extending calls need more rent by the time
+  // the tx lands than simulation quoted, and an exact-fee tx can fail with
+  // a refundable-fee budget error. Unused refundable fee is returned.
+  const bufferedResourceFee = minResourceFee * 2n + 2000000n;
   let prepared;
-  if (minResourceFee + BigInt(BASE_FEE) <= UINT32_MAX) {
-    prepared = rpc.assembleTransaction(tx, sim).build();
+  if (bufferedResourceFee + BigInt(BASE_FEE) <= UINT32_MAX) {
+    const bufferedData = bufferedSorobanData(sim, bufferedResourceFee, 2, 1);
+    const builder = TransactionBuilder.cloneFrom(tx, {
+      fee: BASE_FEE, // base fee only; sorobanData resourceFee is added by the builder
+      sorobanData: bufferedData,
+      networkPassphrase: NETWORK,
+    });
+    const invokeOp = tx.operations[0];
+    builder.clearOperations();
+    builder.addOperation(
+      Operation.invokeHostFunction({
+        source: invokeOp.source,
+        func: invokeOp.func,
+        auth: invokeOp.auth?.length > 0 ? invokeOp.auth : sim.result.auth,
+      }),
+    );
+    prepared = builder.build();
     prepared.sign(sourceKp);
   } else {
     // CAP-66 (protocol 23+): a fee-bump transaction may pay a Soroban
@@ -120,17 +171,20 @@ async function invoke(sourceKp, operation, label) {
       `${label}: minResourceFee ${minResourceFee} stroops (${Number(minResourceFee) / 1e7} XLM) ` +
         `exceeds uint32 cap, wrapping in fee-bump tx (resourceFee with 10% buffer: ${resourceFee})`,
     );
-    const zeroedData = new SorobanDataBuilder(sim.transactionData.build()).setResourceFee(0);
+    const zeroedData = bufferedSorobanData(sim, 0, 11, 10);
     const builder = TransactionBuilder.cloneFrom(tx, {
       fee: BASE_FEE,
-      sorobanData: zeroedData.build(),
+      sorobanData: zeroedData,
       networkPassphrase: NETWORK,
     });
-    if (tx.operations[0].type === 'invokeContractFunction') {
+    // Restore the operation with the simulation auth entries. This matters
+    // for create-contract deploys as well as contract calls: dropping the
+    // auth entry makes the host reject the call as unauthorized.
+    if (tx.operations[0].type === 'invokeContractFunction' || tx.operations[0].type === 'invokeHostFunction') {
       const invokeOp = tx.operations[0];
       builder.clearOperations();
       builder.addOperation(
-        Operation.invokeContractFunction({
+        Operation.invokeHostFunction({
           source: invokeOp.source,
           func: invokeOp.func,
           auth: invokeOp.auth?.length > 0 ? invokeOp.auth : sim.result.auth,
@@ -197,16 +251,28 @@ async function main() {
   log(`XLM SAC (testnet) ${XLM_SAC}`);
 
   const roles = ['owner', 'creator', 'referee', 'charity', 'ada', 'sam', 'presh', 'king'];
-  const keys = Object.fromEntries(roles.map((r) => [r, Keypair.random()]));
+  const keysFile = join(HERE, '.demo-keys.json');
+  const saved = existsSync(keysFile) ? JSON.parse(readFileSync(keysFile, 'utf8')) : {};
+  const keys = {};
+  for (const r of roles) {
+    // Reuse persisted keys so the owner and charity pool wallet stay stable
+    // across deployments. Only generate for roles not already saved.
+    keys[r] = saved[r]?.secret ? Keypair.fromSecret(saved[r].secret) : Keypair.random();
+    if (saved[r]?.publicKey && saved[r].publicKey !== keys[r].publicKey()) {
+      throw new Error(`Saved ${r} publicKey does not match its secret in .demo-keys.json`);
+    }
+  }
   writeFileSync(
-    join(HERE, '.demo-keys.json'),
+    keysFile,
     JSON.stringify(
       Object.fromEntries(roles.map((r) => [r, { publicKey: keys[r].publicKey(), secret: keys[r].secret() }])),
       null,
       2,
     ),
   );
-  log('demo keys written to scripts/.demo-keys.json (gitignored, testnet-only)');
+  log('demo keys in scripts/.demo-keys.json (gitignored, testnet-only, reused if present)');
+  log(`owner ${keys.owner.publicKey()}`);
+  log(`charity pool wallet ${keys.charity.publicKey()}`);
   for (const r of roles) await fund(keys[r], r);
 
   const record = {
@@ -221,7 +287,8 @@ async function main() {
   for (const r of roles) record.accounts[r] = keys[r].publicKey();
 
   // Deploy: upload WASM, then create contract instance. The constructor
-  // fixes the owner and the project charity pool wallet at deploy time.
+  // fixes the owner, the project charity pool wallet and the staking
+  // asset (native XLM SAC) at deploy time.
   const upload = await invoke(keys.owner, Operation.uploadContractWasm({ wasm }), 'upload wasm');
   record.txs.uploadWasm = upload.hash;
   const wasmHash = createHash('sha256').update(wasm).digest();
@@ -231,7 +298,7 @@ async function main() {
       address: new Address(keys.owner.publicKey()),
       wasmHash,
       salt: randomBytes(32),
-      constructorArgs: [addr(keys.owner.publicKey()), addr(keys.charity.publicKey())],
+      constructorArgs: [addr(keys.owner.publicKey()), addr(keys.charity.publicKey()), addr(XLM_SAC)],
     }),
     'deploy contract',
   );
@@ -264,7 +331,6 @@ async function main() {
       addr(keys.referee.publicKey()),
       str('6am Club: testnet demo'),
       i128(STAKE),
-      addr(XLM_SAC),
       u64(start),
       u64(PERIOD_SECS),
       u32(3),

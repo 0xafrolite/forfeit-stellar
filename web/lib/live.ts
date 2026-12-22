@@ -27,7 +27,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { TESTNET_CONTRACT } from "./onchain";
 import { signWithWallet, TESTNET_PASSPHRASE } from "./wallet";
-import { isValidStellarAddress } from "./validate";
+import { cleanText, isValidStellarAddress } from "./validate";
 
 export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const FRIENDBOT_URL = "https://friendbot.stellar.org";
@@ -37,9 +37,9 @@ const NETWORK = Networks.TESTNET;
 export const XLM_SAC = Asset.native().contractId(NETWORK);
 
 export const explorerTx = (hash: string) =>
-  `https://stellar.expert/explorer/testnet/tx/${hash}`;
+  `https://stellar.expert/explorer/testnet/tx/${encodeURIComponent(hash)}`;
 export const explorerAccount = (address: string) =>
-  `https://stellar.expert/explorer/testnet/account/${address}`;
+  `https://stellar.expert/explorer/testnet/account/${encodeURIComponent(address)}`;
 export const explorerContract = `https://stellar.expert/explorer/testnet/contract/${TESTNET_CONTRACT}`;
 
 export type LiveMode = "split" | "charity";
@@ -62,11 +62,15 @@ export interface LiveChallenge {
   status: LiveStatus;
   potStroops: bigint;
   participantCount: number;
+  /** Check-ins waiting for referee review, across all players. */
+  pendingCheckins: number;
 }
 
 export interface LiveParticipant {
   address: string;
   confirmedCheckins: number;
+  /** Submitted check-ins the referee has not reviewed yet. */
+  pendingCheckins: number;
   failed: boolean;
 }
 
@@ -112,9 +116,11 @@ const CONTRACT_ERRORS: Record<number, string> = {
   13: "That check-in was already reviewed.",
   14: "That player can still finish, so they cannot be marked failed yet.",
   15: "That player is already marked failed.",
-  16: "The challenge has not ended yet, so payouts cannot run.",
+  16: "Payouts cannot run yet. The challenge must end first, and if proof is still waiting for the referee, payouts wait up to 3 extra days so the referee can finish reviewing.",
   17: "It is too late to cancel. The challenge has already started.",
   18: "That period does not exist in this challenge.",
+  19: "Those numbers are too large. Lower the stake or the player limit.",
+  20: "It is too late to leave. The challenge has already started.",
 };
 
 function plainError(raw: string): string {
@@ -122,6 +128,9 @@ function plainError(raw: string): string {
   if (match) {
     const known = CONTRACT_ERRORS[Number(match[1])];
     if (known) return known;
+  }
+  if (/UnexpectedSize|unexpected.*arg|InvalidAction/i.test(raw)) {
+    return "This page and the deployed testnet contract do not match yet, so the network refused the call. Nothing was sent or charged.";
   }
   if (/insufficient|underfunded|balance/i.test(raw)) {
     return "Your wallet does not have enough testnet XLM for this. Get free testnet XLM below, then try again.";
@@ -173,9 +182,12 @@ function parseChallenge(id: bigint, raw: unknown): LiveChallenge {
   };
   return {
     id,
-    creator: String(c.creator ?? ""),
-    referee: String(c.referee ?? ""),
-    title: String(c.title ?? ""),
+    // Addresses and title come from the chain, which anyone can write
+    // to. Validate and clean before display: React escapes text, and
+    // cleanText also strips bidi controls that can spoof a title.
+    creator: isValidStellarAddress(c.creator) ? c.creator : "",
+    referee: isValidStellarAddress(c.referee) ? c.referee : "",
+    title: cleanText(c.title, 140) || "Untitled challenge",
     stakeStroops: asBigInt(c.stake),
     asset: String(c.asset ?? ""),
     startTime: Number(asBigInt(c.start_time)),
@@ -193,6 +205,7 @@ function parseChallenge(id: bigint, raw: unknown): LiveChallenge {
           : "open",
     potStroops: asBigInt(c.pot),
     participantCount: Number(c.participant_count ?? 0),
+    pendingCheckins: Number(c.pending_checkins ?? 0),
   };
 }
 
@@ -200,6 +213,21 @@ export async function fetchLiveChallenge(id: bigint): Promise<LiveChallenge> {
   const raw = await simulateRead("get_challenge", [u64(id)]);
   if (!raw) throw new LiveError("That challenge does not exist on testnet.");
   return parseChallenge(id, raw);
+}
+
+/**
+ * The staking asset fixed in the contract constructor (get_asset).
+ * Returns null if the deployed contract predates get_asset or the
+ * read fails, so the UI can warn on a known mismatch without
+ * blocking on an unknown.
+ */
+export async function fetchContractAsset(): Promise<string | null> {
+  try {
+    const raw = await simulateRead("get_asset", []);
+    return typeof raw === "string" && raw ? raw : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchChallengeCount(): Promise<bigint> {
@@ -210,18 +238,21 @@ export async function fetchChallengeCount(): Promise<bigint> {
 export async function fetchParticipants(id: bigint): Promise<LiveParticipant[]> {
   const list = (await simulateRead("get_participants", [u64(id)])) as unknown[];
   const addresses = (Array.isArray(list) ? list : []).map(String);
-  const out: LiveParticipant[] = [];
-  for (const address of addresses) {
-    const raw = (await simulateRead("get_participant", [u64(id), addr(address)])) as
-      | Record<string, unknown>
-      | null;
-    out.push({
-      address,
-      confirmedCheckins: Number(raw?.confirmed_checkins ?? 0),
-      failed: Boolean(raw?.failed),
-    });
-  }
-  return out;
+  const valid = addresses.filter((a) => isValidStellarAddress(a)).slice(0, 50);
+  return Promise.all(
+    valid.map(async (address) => {
+      const raw = (await simulateRead("get_participant", [
+        u64(id),
+        addr(address),
+      ])) as Record<string, unknown> | null;
+      return {
+        address,
+        confirmedCheckins: Number(raw?.confirmed_checkins ?? 0),
+        pendingCheckins: Number(raw?.pending_checkins ?? 0),
+        failed: Boolean(raw?.failed),
+      };
+    }),
+  );
 }
 
 export async function fetchCheckin(
@@ -353,6 +384,34 @@ export async function sendContractCall(opts: {
       "A different account signed than the one connected. Nothing was sent.",
     );
   }
+  // The wallet must return the exact call we simulated: same source,
+  // same sequence, same single contract operation with the same
+  // arguments and auth entries, and at least one signature. A wallet
+  // (or anything impersonating one) that swaps the operation, the
+  // amount inside it, or the recipient is stopped here, before
+  // anything reaches the network. The fee may differ, because the
+  // wallet shows the fee to the user when they approve.
+  const opFingerprint = (tx: Transaction): string => {
+    if (tx.operations.length !== 1) return "";
+    const op = tx.operations[0] as {
+      type?: string;
+      func?: { toXDR: (format: string) => string };
+      auth?: { toXDR: (format: string) => string }[];
+    };
+    if (op.type !== "invokeHostFunction" || !op.func) return "";
+    const auth = (op.auth ?? []).map((entry) => entry.toXDR("base64")).join(",");
+    return `${op.func.toXDR("base64")}|${auth}`;
+  };
+  if (
+    signed.sequence !== prepared.sequence ||
+    opFingerprint(signed) === "" ||
+    opFingerprint(signed) !== opFingerprint(prepared) ||
+    signed.signatures.length === 0
+  ) {
+    throw new LiveError(
+      "Your wallet returned a different transaction than the one shown. Nothing was sent. Try again.",
+    );
+  }
 
   opts.onStage?.("submitting");
   const sent = await server.sendTransaction(signed);
@@ -370,8 +429,8 @@ export async function sendContractCall(opts: {
   if (got.status !== "SUCCESS") {
     throw new LiveError(
       got.status === "FAILED"
-        ? "The transaction failed on testnet. No stake moved. Check the explorer link and try again."
-        : "The network has not confirmed this yet. Check the explorer before trying again, so you do not pay twice.",
+        ? `The transaction failed on testnet. No stake moved. Transaction ${sent.hash} is on the explorer if you want to check it.`
+        : `The network has not confirmed this yet. Check transaction ${sent.hash} on the explorer before trying again, so you do not pay twice.`,
     );
   }
   return {
@@ -399,6 +458,35 @@ export async function createLiveChallenge(
   params: CreateLiveParams,
   hooks?: { onQuote?: (fee: bigint) => void; onStage?: (s: string) => void },
 ): Promise<{ hash: string; id: bigint }> {
+  // Mirror the contract bounds here so bad settings fail in plain
+  // words before the wallet is ever asked to sign. The contract
+  // checks all of this again on-chain.
+  const nowSec = Math.floor(Date.now() / 1000);
+  const titleBytes = new TextEncoder().encode(params.title).length;
+  if (
+    !isValidStellarAddress(params.creator) ||
+    !isValidStellarAddress(params.referee) ||
+    titleBytes === 0 ||
+    titleBytes > 128 ||
+    params.stakeStroops <= 0n ||
+    params.startTime <= nowSec ||
+    params.startTime > nowSec + 30 * 86400 ||
+    params.periodSecs <= 0 ||
+    params.numPeriods < 1 ||
+    params.numPeriods > 366 ||
+    params.periodSecs * params.numPeriods > 90 * 86400 ||
+    params.requiredCheckins < 1 ||
+    params.requiredCheckins > params.numPeriods ||
+    params.maxParticipants < 2 ||
+    params.maxParticipants > 50
+  ) {
+    throw new LiveError(
+      "Those challenge settings are not allowed. Check the referee address, stake, start time, periods and player limit.",
+    );
+  }
+  // No asset argument: the staking asset (testnet XLM) is fixed in
+  // the contract constructor at deploy time, so a creator can never
+  // point a challenge at a fake token. See contracts/forfeit.
   const result = await sendContractCall({
     from: params.creator,
     fn: "create_challenge",
@@ -407,7 +495,6 @@ export async function createLiveChallenge(
       addr(params.referee),
       str(params.title),
       i128(params.stakeStroops),
-      addr(XLM_SAC),
       u64(params.startTime),
       u64(params.periodSecs),
       u32(params.numPeriods),
@@ -493,6 +580,14 @@ export const markFailedLive = (
 
 export const settleLive = (id: bigint, caller: string, hooks?: Hooks) =>
   sendContractCall({ from: caller, fn: "settle", args: [u64(id)], ...hooks });
+
+export const leaveLive = (id: bigint, participant: string, hooks?: Hooks) =>
+  sendContractCall({
+    from: participant,
+    fn: "leave",
+    args: [u64(id), addr(participant)],
+    ...hooks,
+  });
 
 export const cancelLive = (id: bigint, creator: string, hooks?: Hooks) =>
   sendContractCall({ from: creator, fn: "cancel", args: [u64(id)], ...hooks });

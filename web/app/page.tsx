@@ -34,8 +34,9 @@ export default function HomePage() {
             </Link>
           </div>
           <p className="hero-note">
-            Try it free with the demo challenge. No wallet and no real money
-            needed.
+            Try it free with the demo challenge, no wallet needed. Or{" "}
+            <Link href="/create?mode=live">create a live challenge on Stellar testnet</Link>{" "}
+            with test money that has no real value.
           </p>
         </div>
 

@@ -61,7 +61,7 @@ export function ChallengeCard({
     >
       <div className="card-topline">
         {statusBadge(c, now)}
-        <span className="pill">{c.isDemo ? "Demo" : "Your challenge"}</span>
+        <span className="pill">{c.isDemo ? "Demo" : "Demo, yours"}</span>
         <span className="pill">{c.mode === "split" ? "Winners split the pot" : "Losers pay charity"}</span>
         {pending > 0 && <span className="pill pill-pending">{pending} proof waiting</span>}
       </div>

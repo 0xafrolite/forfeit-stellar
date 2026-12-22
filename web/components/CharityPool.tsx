@@ -36,7 +36,7 @@ export default function CharityPool() {
           className="hash charity-pool-address"
           href={CHARITY_WALLET_HREF}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           aria-label="Forfeit charity pool wallet on Stellar Expert"
         >
           {shortAddress(CHARITY_WALLET)} ↗

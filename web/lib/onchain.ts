@@ -2,8 +2,12 @@
 // Live on Stellar testnet (test money only). Nothing here is fabricated
 // and no mainnet contract exists.
 
+// Single source of truth for the deployed contract. When the
+// contract is redeployed, update this one ID (and refresh the proof
+// transactions below, which belong to the deployment they were made
+// on). All live reads and writes derive from here.
 export const TESTNET_CONTRACT =
-  "CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5";
+  "CBGAN36LXZUSTXZ5S652RVZ4YCP7BBEBHEUFLVYXA7IFQKVZQFFNMAWQ";
 
 const explorer = (kind: "contract" | "tx" | "account", id: string) =>
   `https://stellar.expert/explorer/testnet/${kind}/${id}`;
@@ -36,44 +40,44 @@ export const ONCHAIN_PROOF = {
   contractId: TESTNET_CONTRACT,
   contractHref: explorer("contract", TESTNET_CONTRACT),
   summary:
-    "This already worked with real transactions on the Stellar test network. Four friends each paid in 20 XLM, checked in every day, a referee approved their proof, one person failed, and the three winners were paid automatically. You can check every payment below.",
+    "This already worked with real transactions on the Stellar test network. We ran full test challenges end to end: winners split the pot, charity mode paid the charity pool, a challenge where nobody finished sent the whole pot to charity, and refunds worked. Every payment matched to the smallest unit. You can check them below.",
   testnetStatus:
-    "Live on Stellar testnet with test money only. No real money is used anywhere yet. The demo above lets you try the same flow for free.",
+    "Live on Stellar testnet with test money only. No real money is used anywhere yet. Create a live challenge from the Create page, or try the same flow free in the demo.",
   txs: [
     tx(
       "Contract published",
-      "The payment contract went live on testnet",
-      "d6e0180201f96360b0112764151ab5fc87ea4945e4a206f3f8b5736d8b6266bf",
+      "The payment contract went live on testnet, asset fixed by the owner",
+      "3eaa4ba49a2ef66c8a7103a097a4115509078ae9e33e7bd26a8919f6e32b850e",
     ),
     tx(
       "Charity pool wallet set by owner",
       "Only the owner can set it. Creators, players and referees cannot",
-      "1bbff2635a446ba0050e4227778fb9fec432e80d27e05f9bdeed4594d9b83619",
+      "c5c85bee788f37f40219128ef9fac1cbb31f1ac621e8bcd166e3d86452a09c51",
     ),
     tx(
-      "Challenge created",
-      "Wake up at 6am, 20 XLM each, winners split the pot",
-      "abd3519afd7ea873d6a3a9b32472f003e57ac832af2712af41a755038985ddd4",
+      "Winners split the pot",
+      "Four paid in, three finished, one failed, winners paid automatically",
+      "7848ac9f7cb713b2cd8f67a3800791d1d244af55a8205ddd7eb7245134e2105b",
     ),
     tx(
-      "Four friends paid in",
-      "The pot reached 80 XLM. First payment shown",
-      "86829ac22384f17a487751095799ab49836e5cb7ad0258662e0b7585774bb99d",
+      "Charity mode paid out",
+      "Finishers got their stake back, the failed stake went to the charity pool",
+      "9019c0a3c7639e0e806b4845b323f7da70f066e4c442b8960e6c2956f46e7c9e",
     ),
     tx(
-      "Daily check-ins approved",
-      "10 check-ins, each approved by the referee. First one shown",
-      "c6dd334c67ff44e634924bc91d2df86bb9ef385ceca9c4bf864fcbf69b6d2e10",
+      "Nobody finished",
+      "The whole pot went to the charity pool",
+      "964d863310f6632f092946c16be050232067ca616568a2ad576ce6a67ce1d3b7",
     ),
     tx(
-      "One person marked as failed",
-      "They missed too many days to finish",
-      "1a5c228b875f64bb13e6abe2354f380d346081b338246cd2f9406e811f7fd552",
+      "Refunds before start",
+      "A cancelled challenge refunded every player in full",
+      "a087883f73e093fef740ac647f850c946039307dda7db259e48c49af0b84e716",
     ),
     tx(
-      "Winners paid",
-      "Three winners shared the 80 XLM pot automatically",
-      "c02b47a1576e24cb9259ade9d7cefc3100505b19749824f5c884bc08360e1b5b",
+      "Attack blocked",
+      "Someone who is not the owner tried to change the charity wallet. It failed",
+      "ebd1aa230d4725dd39f137b710bd233758a8229dfaab58c07b8511bfc8e6cf8c",
     ),
   ] as ProofTx[],
 };

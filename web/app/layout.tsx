@@ -66,7 +66,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/create">Create a challenge</Link>
             <Link href="/profile">Reputation</Link>
             <Link href="/#proof">On-chain proof</Link>
-            <a href={REPO_URL} target="_blank" rel="noreferrer">
+            <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
               GitHub
             </a>
           </nav>
