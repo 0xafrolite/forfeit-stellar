@@ -97,7 +97,8 @@ function readStored(): ConnectedWallet | null {
     const parsed = JSON.parse(raw) as Partial<ConnectedWallet>;
     if (!isValidStellarAddress(parsed.address)) return null;
     const walletId =
-      typeof parsed.walletId === "string" && /^[a-z0-9-]{1,32}$/.test(parsed.walletId)
+      typeof parsed.walletId === "string" &&
+      /^[a-z0-9_-]{1,32}$/.test(parsed.walletId)
         ? parsed.walletId
         : "";
     if (!walletId) return null;
@@ -246,10 +247,20 @@ export class WalletError extends Error {}
  * Open the official kit modal and connect. Resolves with the wallet
  * the user approved in their own wallet app or extension.
  */
-export async function connectWallet(): Promise<ConnectedWallet> {
+export async function connectWallet(
+  options: { forceKitModal?: boolean } = {},
+): Promise<ConnectedWallet> {
   // Phone browser with WalletConnect switched on: go straight to
-  // the wallet app approval flow, from every Connect button.
-  if (isMobileBrowser() && !injectedWalletPresent() && walletConnectConfigured()) {
+  // the wallet app approval flow, from every Connect button. The
+  // mobile sheet "Connect in this browser" option passes
+  // forceKitModal so Albedo and xBull stay reachable instead of
+  // being redirected back into WalletConnect.
+  if (
+    !options.forceKitModal &&
+    isMobileBrowser() &&
+    !injectedWalletPresent() &&
+    walletConnectConfigured()
+  ) {
     return connectWalletConnect();
   }
   const kit = await loadKit();
@@ -318,8 +329,31 @@ export async function connectWalletConnect(): Promise<ConnectedWallet> {
   let address: string;
   try {
     kit.setWallet("wallet_connect");
+    // The kit WalletConnect module starts its SignClient in the
+    // background during construction. Tapping Connect quickly used
+    // to race that startup and fail with "has not been started
+    // yet". Wait for the module to report available first.
+    const deadline = Date.now() + 15000;
+    while (!(await kit.selectedModule.isAvailable())) {
+      if (Date.now() > deadline) {
+        throw new Error("WalletConnect relay did not start in time");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
     ({ address } = await kit.getAddress());
-  } catch {
+  } catch (err) {
+    console.error("WalletConnect connection failed", err);
+    const detail = err instanceof Error ? err.message : String(err);
+    if (/origin|allowlist|project id|401|403/i.test(detail)) {
+      throw new WalletError(
+        "Wallet app connection was refused by the relay. The site domain may need to be added to the Reown project allowlist. Nothing was connected.",
+      );
+    }
+    if (/did not start|not been started|relay/i.test(detail)) {
+      throw new WalletError(
+        "The wallet relay could not start. Check your connection, then try again, or open this page inside your wallet app browser.",
+      );
+    }
     throw new WalletError(
       "Connection was cancelled or the wallet app did not approve. Nothing was connected.",
     );

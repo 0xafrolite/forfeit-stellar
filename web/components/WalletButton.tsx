@@ -64,9 +64,11 @@ export default function WalletButton() {
   async function runConnect(fn: () => Promise<unknown>) {
     setBusy(true);
     setError("");
+    // Close our sheet before the kit or Reown modal opens, so the
+    // wallet picker is never hidden behind this backdrop.
+    setSheetOpen(false);
     try {
       await fn();
-      setSheetOpen(false);
     } catch (err) {
       setError(
         err instanceof WalletError
@@ -202,10 +204,23 @@ export default function WalletButton() {
                     <span className="wallet-option-text">
                       <strong>Open wallet app</strong>
                       <span>
-                        Hana, LOBSTR or Freighter. Your wallet app opens,
-                        you approve, then you come back here connected.
+                        Freighter, LOBSTR and other Stellar wallet apps.
+                        Your wallet app opens, you approve, then you come
+                        back here connected.
                       </span>
                     </span>
+                  </button>
+                  <p className="wallet-modal-note">
+                    Using Hana and it does not appear in the wallet list?
+                    Copy the link, open Hana, paste it in the Hana
+                    browser, then tap Connect wallet there.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-secondary wallet-copy-link"
+                    onClick={copySiteLink}
+                  >
+                    {linkCopied ? "Link copied" : "Copy link for Hana app"}
                   </button>
                 </li>
               ) : (
@@ -236,7 +251,11 @@ export default function WalletButton() {
                   type="button"
                   className="wallet-option"
                   disabled={busy}
-                  onClick={() => void runConnect(connectWallet)}
+                  onClick={() =>
+                    void runConnect(() =>
+                      connectWallet({ forceKitModal: true }),
+                    )
+                  }
                 >
                   <span className="wallet-option-icon" aria-hidden="true">A</span>
                   <span className="wallet-option-text">
