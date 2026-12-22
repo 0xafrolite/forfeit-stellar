@@ -1026,6 +1026,14 @@
                 "map": [
                   {
                     "key": {
+                      "symbol": "dispute_flags"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "proof_hash"
                     },
                     "val": {

@@ -788,6 +788,14 @@
                 "map": [
                   {
                     "key": {
+                      "symbol": "dispute_flags"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "proof_hash"
                     },
                     "val": {
@@ -836,6 +844,14 @@
               "durability": "persistent",
               "val": {
                 "map": [
+                  {
+                    "key": {
+                      "symbol": "dispute_flags"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
                   {
                     "key": {
                       "symbol": "proof_hash"
@@ -888,6 +904,14 @@
                 "map": [
                   {
                     "key": {
+                      "symbol": "dispute_flags"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "proof_hash"
                     },
                     "val": {
@@ -936,6 +960,14 @@
               "durability": "persistent",
               "val": {
                 "map": [
+                  {
+                    "key": {
+                      "symbol": "dispute_flags"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
                   {
                     "key": {
                       "symbol": "proof_hash"

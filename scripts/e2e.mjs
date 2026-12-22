@@ -25,6 +25,12 @@
  *      charity dust, 40 exact pull claims, paginated participant reads.
  *      Env: E2E_BIG_PARTICIPANTS sets the count (default 60, minimum
  *      60, maximum 200); E2E_SKIP_BIG=1 skips scenario k only.
+ *   l. Dispute reopen inside scenario a: two of the four participants
+ *      flag a finisher's confirmed proof (threshold 2), duplicate and
+ *      own-proof flags are rejected, the check-in reopens as disputed
+ *      (finisher count drops, pending rises), settle after the end is
+ *      blocked for the review grace period, and the referee uphold
+ *      restores the finisher before scenario a settles as scripted.
  *
  * There is no participant cap in the contract: join, leave, settle,
  * cancel and claim are O(1) per participant, and participant reads
@@ -129,7 +135,7 @@ const results = {
   summary: [],
   bigScenario: { skipped: SKIP_BIG, participants: SKIP_BIG ? 0 : BIG_PARTICIPANTS },
 };
-for (const key of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k']) {
+for (const key of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l']) {
   results.scenarios[key] = { status: 'pending', txHashes: [], assertions: [], notes: [] };
 }
 function writeResults() {
@@ -787,7 +793,71 @@ async function main() {
   note('g', 'Referee confirms succeeded for a1, a2, a3 (recorded under g) and b1, b2 (under b).');
   results.scenarios.g.status = 'pass';
 
+  // l: dispute reopen inside scenario a. Four participants means a
+  // flag threshold of 2. a2 flags a1's confirmed proof (below the
+  // threshold, counters unchanged), duplicate and own-proof flags are
+  // rejected, then a3's flag reaches the threshold and reopens the
+  // check-in: a1 stops being a finisher and the check-in is pending
+  // referee re-review. The referee uphold after the end, below,
+  // restores a1 before scenario a settles as scripted.
+  assertEq('l', 'get_dispute_threshold a is 2', await readCall(contractId, 'get_dispute_threshold', [u64(idA)]), 2);
+  const disputeA1 = (role) =>
+    invoke(
+      k[role],
+      call(contractId, 'dispute_checkin', [u64(idA), addr(k.a1.publicKey()), u32(0), addr(k[role].publicKey())]),
+      `dispute_checkin a1 period 0 by ${role}`,
+      'l',
+    );
+  const flag1 = await disputeA1('a2');
+  assertEq('l', 'first flag return value is flag count 1', flag1.returnValue, 1);
+  const chFlagged = await readCall(contractId, 'get_challenge', [u64(idA)]);
+  assertEq('l', 'finisher_count still 3 below dispute threshold', chFlagged.finisher_count, 3);
+  assertEq('l', 'pending_checkins still 0 below dispute threshold', chFlagged.pending_checkins, 0);
+  await simulateExpectError(
+    k.a2,
+    call(contractId, 'dispute_checkin', [u64(idA), addr(k.a1.publicKey()), u32(0), addr(k.a2.publicKey())]),
+    'duplicate dispute flag a2',
+    'l',
+    26,
+    'DuplicateDisputeFlag',
+  );
+  await simulateExpectError(
+    k.a1,
+    call(contractId, 'dispute_checkin', [u64(idA), addr(k.a1.publicKey()), u32(0), addr(k.a1.publicKey())]),
+    'dispute own proof a1',
+    'l',
+    25,
+    'CannotDisputeOwnCheckin',
+  );
+  const flag2 = await disputeA1('a3');
+  assertEq('l', 'second flag return value is flag count 2', flag2.returnValue, 2);
+  const chDisputed = await readCall(contractId, 'get_challenge', [u64(idA)]);
+  assertEq('l', 'finisher_count drops to 2 when dispute reopens a1', chDisputed.finisher_count, 2);
+  assertEq('l', 'pending_checkins rises to 1 when dispute reopens a1', chDisputed.pending_checkins, 1);
+
   await waitUntil(endABC + 3, 'a/b/c end plus buffer');
+
+  // l (second half): the disputed check-in counts as pending, so
+  // settle after the end waits for the review grace period. The
+  // referee uphold clears it and restores the finisher at once.
+  await simulateExpectError(
+    k.settler,
+    call(contractId, 'settle', [u64(idA)]),
+    'settle a blocked by disputed check-in grace',
+    'l',
+    16,
+    'SettlementTooEarly',
+  );
+  await invoke(
+    k.referee,
+    call(contractId, 'confirm_checkin', [u64(idA), addr(k.a1.publicKey()), u32(0)]),
+    'confirm_checkin a1 period 0 by referee (dispute uphold)',
+    'l',
+  );
+  const chUpheld = await readCall(contractId, 'get_challenge', [u64(idA)]);
+  assertEq('l', 'finisher_count restored to 3 after uphold', chUpheld.finisher_count, 3);
+  assertEq('l', 'pending_checkins back to 0 after uphold', chUpheld.pending_checkins, 0);
+  results.scenarios.l.status = 'pass';
 
   // Mark the flakes and the nobody-finishes participants failed.
   await Promise.all([
