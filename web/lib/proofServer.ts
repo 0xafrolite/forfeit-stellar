@@ -27,6 +27,7 @@ import {
   xdr,
   Account,
 } from "@stellar/stellar-sdk";
+import sharp from "sharp";
 import { CHARITY_WALLET, TESTNET_CONTRACT } from "./onchain";
 import { isValidStellarAddress } from "./validate";
 
@@ -114,6 +115,55 @@ export function sniffKind(head: Uint8Array): string | null {
 
 export function sha256Hex(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
+}
+
+/**
+ * Browser-safe display copy of a stored proof photo.
+ *
+ * The original bytes stay untouched in storage and still match the
+ * on-chain fingerprint. Viewing uses a rotated, resized JPEG so a
+ * very large phone photo, an EXIF-rotated photo, or a format the
+ * referee browser cannot decode does not become a broken image.
+ * GIF and video are served as stored. HEIC may still fail here on
+ * builds without an HEVC decoder; the client normalizes new HEIC
+ * uploads to JPEG before check-in where the browser can decode it,
+ * and the API returns a plain error instead of broken bytes.
+ */
+export async function displayProof(
+  bytes: Buffer,
+  kind: string,
+): Promise<{ bytes: Buffer; mime: string; ext: string } | null> {
+  if (isVideoKind(kind) || kind === "gif") {
+    return { bytes, mime: KIND_MIME[kind] ?? "application/octet-stream", ext: KIND_EXT[kind] ?? "bin" };
+  }
+  try {
+    const out = await sharp(bytes, { failOn: "error" })
+      .rotate()
+      .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 84, mozjpeg: true })
+      .toBuffer();
+    return { bytes: out, mime: "image/jpeg", ext: "jpg" };
+  } catch {
+    return null;
+  }
+}
+
+/** True when an uploaded still image can be decoded for display. */
+export async function proofImageDecodable(
+  bytes: Uint8Array,
+  kind: string,
+): Promise<boolean> {
+  if (isVideoKind(kind)) return true;
+  // HEIC is normalized client-side when possible. Some server
+  // builds cannot decode HEVC, so do not reject a stored HEIC
+  // solely because this server cannot make its display copy.
+  if (kind === "heic") return true;
+  try {
+    const meta = await sharp(Buffer.from(bytes), { failOn: "error" }).metadata();
+    return Boolean(meta.width && meta.height);
+  } catch {
+    return false;
+  }
 }
 
 // --- wallet signature auth -------------------------------------------

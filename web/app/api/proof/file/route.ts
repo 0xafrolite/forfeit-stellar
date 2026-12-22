@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   canViewProof,
   cleanupExpired,
+  displayProof,
   KIND_MIME,
   readProof,
   verifyToken,
@@ -41,10 +42,24 @@ export async function GET(req: NextRequest) {
   if (!proof) {
     return NextResponse.json({ error: "No proof file stored for that check-in." }, { status: 404 });
   }
-  const total = proof.bytes.length;
+  const wantDisplay = req.nextUrl.searchParams.get("display") === "1";
+  const display = wantDisplay
+    ? await displayProof(proof.bytes, proof.meta.kind)
+    : null;
+  if (wantDisplay && !display) {
+    return NextResponse.json(
+      {
+        error:
+          "That proof photo format cannot be previewed in this browser. Ask the player to resubmit a JPG or PNG photo.",
+      },
+      { status: 415 },
+    );
+  }
+  const bytes = display?.bytes ?? proof.bytes;
+  const total = bytes.length;
   const headers: Record<string, string> = {
-    "Content-Type": KIND_MIME[proof.meta.kind] ?? "application/octet-stream",
-    "Content-Disposition": `inline; filename="proof.${proof.meta.kind === "jpeg" ? "jpg" : proof.meta.kind}"`,
+    "Content-Type": display?.mime ?? KIND_MIME[proof.meta.kind] ?? "application/octet-stream",
+    "Content-Disposition": `inline; filename="proof.${display?.ext ?? (proof.meta.kind === "jpeg" ? "jpg" : proof.meta.kind)}"`,
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
     "Accept-Ranges": "bytes",
@@ -59,7 +74,7 @@ export async function GET(req: NextRequest) {
         headers: { "Content-Range": `bytes */${total}` },
       });
     }
-    return new NextResponse(new Uint8Array(proof.bytes.subarray(start, end + 1)), {
+    return new NextResponse(new Uint8Array(bytes.subarray(start, end + 1)), {
       status: 206,
       headers: {
         ...headers,
@@ -68,7 +83,7 @@ export async function GET(req: NextRequest) {
       },
     });
   }
-  return new NextResponse(new Uint8Array(proof.bytes), {
+  return new NextResponse(new Uint8Array(bytes), {
     headers: { ...headers, "Content-Length": String(total) },
   });
 }

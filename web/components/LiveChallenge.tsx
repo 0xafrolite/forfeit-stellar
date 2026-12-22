@@ -62,6 +62,7 @@ import {
   ensureProofToken,
   fetchProofImageUrl,
   fetchProofMeta,
+  normalizeProofPhoto,
   uploadProofPhoto,
   type ProofMetaClient,
 } from "../lib/proofClient";
@@ -153,6 +154,8 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   const [proofImages, setProofImages] = useState<Record<string, string>>({});
   const [proofViewError, setProofViewError] = useState("");
   const [proofViewBusy, setProofViewBusy] = useState(false);
+  const [proofLoadErrors, setProofLoadErrors] = useState<Record<string, string>>({});
+  const [proofViewStarted, setProofViewStarted] = useState(false);
   const [proofKind, setProofKind] = useState("");
   const [lightbox, setLightbox] = useState<{ url: string; kind: string } | null>(null);
   const proofImagesRef = useRef<Record<string, string>>({});
@@ -475,36 +478,69 @@ export default function LiveChallenge({ idText }: { idText: string }) {
     }
   }
 
-  async function loadProofPhotos() {
+  async function loadProofPhotos(onlyKeys?: string[]) {
     if (!wallet || id === null || proofViewBusy) return;
     setProofViewBusy(true);
     setProofViewError("");
+    setProofViewStarted(true);
     try {
       const meta = await fetchProofMeta(wallet, id);
       const byKey: Record<string, ProofMetaClient> = {};
       for (const entry of meta) byKey[`${entry.participant}:${entry.period}`] = entry;
       setProofMeta(byKey);
-      const images: Record<string, string> = {};
-      const rowsToLoad = [...queueRows];
-      if (walletAddress && currentPeriod >= 0) {
-        rowsToLoad.push({
-          participant: { address: walletAddress } as LiveParticipant,
-          period: currentPeriod,
-          checkin: { status: "pending", proofHashHex: "" },
+      // Only the visible page of the queue plus the connected
+      // wallet own proof is fetched, never every participant.
+      // Each file loads independently: one missing or unreadable
+      // proof shows a retry on its own card, not a broken icon
+      // and not a failure for the whole list.
+      const wanted = new Map<string, { participant: string; period: number }>();
+      for (const row of queueList.pageItems) {
+        wanted.set(`${row.participant.address}:${row.period}`, {
+          participant: row.participant.address,
+          period: row.period,
         });
       }
-      for (const row of rowsToLoad) {
-        const key = `${row.participant.address}:${row.period}`;
-        if (!byKey[key] || proofImagesRef.current[key]) continue;
-        images[key] = await fetchProofImageUrl(
-          wallet,
-          id,
-          row.participant.address,
-          row.period,
-        );
+      if (walletAddress && currentPeriod >= 0) {
+        wanted.set(`${walletAddress}:${currentPeriod}`, {
+          participant: walletAddress,
+          period: currentPeriod,
+        });
       }
+      const keys = (onlyKeys ?? [...wanted.keys()]).filter(
+        (key) => byKey[key] && !proofImagesRef.current[key],
+      );
+      const results = await Promise.allSettled(
+        keys.map(async (key) => {
+          const [participant, periodText] = key.split(":");
+          const url = await fetchProofImageUrl(
+            wallet,
+            id,
+            participant,
+            Number(periodText),
+            byKey[key]?.kind ?? "",
+          );
+          return { key, url };
+        }),
+      );
+      const images: Record<string, string> = {};
+      const errors: Record<string, string> = {};
+      results.forEach((result, i) => {
+        if (result.status === "fulfilled") {
+          images[result.value.key] = result.value.url;
+        } else {
+          errors[keys[i]] =
+            result.reason instanceof Error
+              ? result.reason.message
+              : "Could not load that proof. Tap retry.";
+        }
+      });
       proofImagesRef.current = { ...proofImagesRef.current, ...images };
       setProofImages(proofImagesRef.current);
+      setProofLoadErrors((prev) => {
+        const next = { ...prev };
+        for (const key of keys) delete next[key];
+        return { ...next, ...errors };
+      });
       if (meta.length === 0) {
         setProofViewError(
           "No proof files stored yet. Older check-ins only have a fingerprint on-chain. New check-ins will show here.",
@@ -518,6 +554,22 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       setProofViewBusy(false);
     }
   }
+
+  // After Show proof has been tapped once, paging the queue loads
+  // that page previews automatically. No second wallet signature:
+  // the proof token is cached for 30 minutes.
+  const queuePageKey = queueList.pageItems
+    .map((row) => `${row.participant.address}:${row.period}`)
+    .join(",");
+  useEffect(() => {
+    if (!proofViewStarted || proofViewBusy || !wallet) return;
+    const missing = queuePageKey
+      .split(",")
+      .filter((key) => key && proofMeta[key] && !proofImagesRef.current[key] && !proofLoadErrors[key]);
+    if (missing.length > 0) void loadProofPhotos(missing);
+    // loadProofPhotos reads current state; queuePageKey is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queuePageKey, proofViewStarted]);
 
   async function onConnect() {
     if (connecting) return;
@@ -566,10 +618,21 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       setProofError(check.error ?? "Pick a photo.");
       return;
     }
+    let prepared = file;
+    try {
+      prepared = await normalizeProofPhoto(file, check.kind ?? "");
+    } catch (err) {
+      setProofFile(null);
+      setProofKind("");
+      setProofError(
+        err instanceof Error ? err.message : "That photo could not be read.",
+      );
+      return;
+    }
     setProofError("");
-    setProofKind(check.kind ?? "");
-    setProofFile(file);
-    const url = URL.createObjectURL(file);
+    setProofKind(prepared === file ? (check.kind ?? "") : "jpeg");
+    setProofFile(prepared);
+    const url = URL.createObjectURL(prepared);
     previewRef.current = url;
     setProofPreview(url);
   }
@@ -1143,17 +1206,22 @@ export default function LiveChallenge({ idText }: { idText: string }) {
             <p className="notice">You have been marked failed, so check-ins are closed for you.</p>
           ) : myCheckinNow && myCheckinNow.status === "pending" ? (
             <>
-              <p className="notice">Proof sent for this period. Now the referee decides.</p>
+              <p className="notice">Proof sent. Now the referee decides.</p>
               {wallet && !proofFile && (
-                <>
+                <div className="own-proof-row">
                   <button
                     type="button"
-                    className="btn btn-ghost"
+                    className="btn btn-ghost btn-small"
                     disabled={proofViewBusy}
-                    onClick={() => void loadProofPhotos()}
+                    onClick={() => void loadProofPhotos([`${me}:${currentPeriod}`])}
                   >
                     {proofViewBusy ? "Loading..." : "Show my proof"}
                   </button>
+                  {proofLoadErrors[`${me}:${currentPeriod}`] && (
+                    <span className="proof-load-error" role="alert">
+                      {proofLoadErrors[`${me}:${currentPeriod}`]}
+                    </span>
+                  )}
                   {proofImages[`${me}:${currentPeriod}`] && (
                     <button
                       type="button"
@@ -1177,7 +1245,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                       )}
                     </button>
                   )}
-                </>
+                </div>
               )}
               {proofFile && wallet && (
                 <button
@@ -1345,167 +1413,170 @@ export default function LiveChallenge({ idText }: { idText: string }) {
         </section>
       )}
 
-      <section className="panel" aria-labelledby="live-referee-heading">
-        <h2 id="live-referee-heading">Proof to review</h2>
-        <p className="panel-lede">
+      <section className="panel proof-review-panel" aria-labelledby="live-referee-heading">
+        <div className="proof-review-head">
+          <h2 id="live-referee-heading">Proof to review</h2>
+          <span className="pill">{c.pendingCheckins} waiting</span>
+        </div>
+        <p className="panel-lede proof-review-lede">
           {isReferee
-            ? "You are the referee. Your connected wallet matches the referee address set at creation. Approve or reject the proof below. Your wallet signs each decision."
-            : `Referee: ${shortAddress(c.referee)}. Connect that wallet to judge proof. Your current wallet does not get referee controls, and the contract would reject a decision signed by any other wallet.`}
+            ? "You are the referee. Tap a preview to view it, then approve or reject."
+            : `Referee ${shortAddress(c.referee)} decides. Connect that wallet to judge.`}
         </p>
         {c.pendingCheckins === 0 ? (
           <p className="notice">No proof waiting. The referee can relax for now.</p>
         ) : queueLoading ? (
           <p className="notice" role="status">
-            Loading {c.pendingCheckins} waiting proof from the network...
+            Loading {c.pendingCheckins} waiting proof...
           </p>
         ) : (
           <>
-          {wallet && (isReferee || myEntry) && (
-            <div className="sim-controls">
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={proofViewBusy}
-                onClick={() => void loadProofPhotos()}
-              >
-                {proofViewBusy ? "Loading proof..." : "Show proof"}
-              </button>
-              <span className="hint">
-                Only the referee and challenge group can see proof.
-                They delete 24 hours after the challenge ends.
-              </span>
-            </div>
-          )}
-          {proofViewError && (
-            <p className="notice" role="alert">{proofViewError}</p>
-          )}
-          <ListControls
-            idPrefix="live-referee-queue"
-            label="proof items"
-            labelSingular="proof item"
-            query={queueList.query}
-            onQueryChange={queueList.setQuery}
-            page={queueList.page}
-            totalPages={queueList.totalPages}
-            onPageChange={queueList.setPage}
-            total={queueList.total}
-            unfilteredTotal={queueList.unfilteredTotal}
-            from={queueList.from}
-            to={queueList.to}
-            searchLabel="Search waiting proof"
-            searchPlaceholder="Search by wallet address"
-          />
-          {queueError && (
-            <p className="notice" role="alert">{queueError}</p>
-          )}
-          {queueList.pageItems.length === 0 ? (
-            <p className="notice">
-              {queueList.query.trim()
-                ? "No waiting proof matches your search. Clear the search to see it all."
-                : "Waiting proof could not be loaded. Refresh from the network to try again."}
-            </p>
-          ) : queueList.pageItems.map((row) => (
-            <div key={`${row.participant.address}:${row.period}`} className="pending-item">
-              <div>
-                <strong className="pending-who">
-                  <Avatar name={row.participant.address.slice(1, 3)} size="sm" />
-                  {shortAddress(row.participant.address)} ·{" "}
-                  {c.periodSecs === 86400 ? "Day" : "Period"} {row.period + 1}
-                </strong>
-                <p className="proof hash">
-                  Proof fingerprint: {row.checkin.proofHashHex.slice(0, 16)}...
-                </p>
-                {proofImages[`${row.participant.address}:${row.period}`] ? (
-                  <>
-                    <button
-                      type="button"
-                      className="proof-square proof-square-btn"
-                      aria-label={`Open proof from ${shortAddress(row.participant.address)}`}
-                      onClick={() =>
-                        setLightbox({
-                          url: proofImages[`${row.participant.address}:${row.period}`],
-                          kind: proofMeta[`${row.participant.address}:${row.period}`]?.kind ?? "",
-                        })
-                      }
-                    >
-                      {isVideoKind(proofMeta[`${row.participant.address}:${row.period}`]?.kind) ? (
-                        <>
-                          <video
-                            src={proofImages[`${row.participant.address}:${row.period}`]}
-                            className="proof-thumb proof-thumb-large"
-                            muted
-                            playsInline
-                            preload="metadata"
-                          />
-                          <span className="proof-play" aria-hidden="true">▶</span>
-                        </>
-                      ) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={proofImages[`${row.participant.address}:${row.period}`]}
-                          alt={`Proof from ${shortAddress(row.participant.address)}`}
-                          className="proof-thumb proof-thumb-large"
-                        />
-                      )}
-                    </button>
-                    {proofMeta[`${row.participant.address}:${row.period}`]?.description && (
-                      <p className="proof">
-                        {proofMeta[`${row.participant.address}:${row.period}`].description}
-                      </p>
-                    )}
-                    {proofMeta[`${row.participant.address}:${row.period}`] && (
-                      <p className="hint">
-                        Sent {formatExact(new Date(proofMeta[`${row.participant.address}:${row.period}`].submittedAt * 1000))}
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <p className="proof">
-                    Tap Show proof below. Your wallet signs once to
-                    prove you can view group proof. Nothing is sent to the
-                    network for viewing.
-                  </p>
-                )}
+            {wallet && (isReferee || myEntry) && (
+              <div className="proof-review-tools">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-small"
+                  disabled={proofViewBusy}
+                  onClick={() => void loadProofPhotos()}
+                >
+                  {proofViewBusy ? "Loading proof..." : proofViewStarted ? "Refresh proof" : "Show proof"}
+                </button>
+                <span className="hint">Group only. Deletes 24 hours after the challenge ends.</span>
               </div>
-              {!isReferee && (
-                <span className="pill">Waiting for referee</span>
-              )}
-              {isReferee && wallet && (
-                <div className="pending-actions">
-                  <button
-                    type="button"
-                    className="btn btn-confirm btn-small"
-                    disabled={busy}
-                    onClick={() =>
-                      void runAction(
-                        "Proof approved",
-                        (hooks) =>
-                          confirmLiveCheckin(id, wallet.address, row.participant.address, row.period, hooks),
-                        `Approved ${shortAddress(row.participant.address)} for period ${row.period + 1}.`,
-                      )
-                    }
-                  >
-                    Approve ✓
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-small"
-                    disabled={busy}
-                    onClick={() =>
-                      void runAction(
-                        "Proof rejected",
-                        (hooks) =>
-                          rejectLiveCheckin(id, wallet.address, row.participant.address, row.period, hooks),
-                        `Rejected ${shortAddress(row.participant.address)} for period ${row.period + 1}. They can resubmit in the same period.`,
-                      )
-                    }
-                  >
-                    Reject ✕
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
+            )}
+            {proofViewError && (
+              <p className="notice" role="alert">{proofViewError}</p>
+            )}
+            <ListControls
+              idPrefix="live-referee-queue"
+              label="proof items"
+              labelSingular="proof item"
+              query={queueList.query}
+              onQueryChange={queueList.setQuery}
+              page={queueList.page}
+              totalPages={queueList.totalPages}
+              onPageChange={queueList.setPage}
+              total={queueList.total}
+              unfilteredTotal={queueList.unfilteredTotal}
+              from={queueList.from}
+              to={queueList.to}
+              searchLabel="Search waiting proof"
+              searchPlaceholder="Search by wallet address"
+            />
+            {queueError && (
+              <p className="notice" role="alert">{queueError}</p>
+            )}
+            {queueList.pageItems.length === 0 ? (
+              <p className="notice">
+                {queueList.query.trim()
+                  ? "No waiting proof matches your search. Clear the search to see it all."
+                  : "Waiting proof could not be loaded. Refresh to try again."}
+              </p>
+            ) : (
+              <div className="proof-queue">
+                {queueList.pageItems.map((row) => {
+                  const key = `${row.participant.address}:${row.period}`;
+                  const meta = proofMeta[key];
+                  const imageUrl = proofImages[key];
+                  const loadError = proofLoadErrors[key];
+                  return (
+                    <article key={key} className="pending-item proof-review-card">
+                      {imageUrl ? (
+                        <button
+                          type="button"
+                          className="proof-square proof-square-btn"
+                          aria-label={`Open proof from ${shortAddress(row.participant.address)}`}
+                          onClick={() => setLightbox({ url: imageUrl, kind: meta?.kind ?? "" })}
+                        >
+                          {isVideoKind(meta?.kind) ? (
+                            <>
+                              <video src={imageUrl} className="proof-thumb" muted playsInline preload="metadata" />
+                              <span className="proof-play" aria-hidden="true">▶</span>
+                            </>
+                          ) : (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={imageUrl} alt={`Proof from ${shortAddress(row.participant.address)}`} className="proof-thumb" />
+                          )}
+                        </button>
+                      ) : (
+                        <div className="proof-square proof-placeholder" aria-hidden="true">
+                          {proofViewBusy && proofViewStarted ? "Loading" : "Proof"}
+                        </div>
+                      )}
+                      <div className="proof-review-main">
+                        <strong className="pending-who">
+                          <Avatar name={row.participant.address.slice(1, 3)} size="sm" />
+                          <span>{shortAddress(row.participant.address)}</span>
+                          <span className="proof-review-day">
+                            {c.periodSecs === 86400 ? "Day" : "Period"} {row.period + 1}
+                          </span>
+                        </strong>
+                        {meta?.description && (
+                          <p className="proof-review-desc">{meta.description}</p>
+                        )}
+                        <p className="proof-review-meta">
+                          {meta
+                            ? `Sent ${formatExact(new Date(meta.submittedAt * 1000))}`
+                            : proofViewStarted
+                              ? "No file stored for this check-in."
+                              : "Tap Show proof to load previews."}
+                        </p>
+                        <details className="proof-fingerprint">
+                          <summary>Fingerprint</summary>
+                          <span className="hash">{row.checkin.proofHashHex}</span>
+                        </details>
+                        {loadError && (
+                          <p className="proof-load-error" role="alert">
+                            {loadError}{" "}
+                            <button
+                              type="button"
+                              className="proof-retry"
+                              disabled={proofViewBusy}
+                              onClick={() => void loadProofPhotos([key])}
+                            >
+                              Retry
+                            </button>
+                          </p>
+                        )}
+                      </div>
+                      {!isReferee && <span className="pill proof-waiting">Waiting</span>}
+                      {isReferee && wallet && (
+                        <div className="pending-actions">
+                          <button
+                            type="button"
+                            className="btn btn-confirm btn-small"
+                            disabled={busy}
+                            onClick={() =>
+                              void runAction(
+                                "Proof approved",
+                                (hooks) => confirmLiveCheckin(id, wallet.address, row.participant.address, row.period, hooks),
+                                `Approved ${shortAddress(row.participant.address)} for period ${row.period + 1}.`,
+                              )
+                            }
+                          >
+                            Approve ✓
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-small"
+                            disabled={busy}
+                            onClick={() =>
+                              void runAction(
+                                "Proof rejected",
+                                (hooks) => rejectLiveCheckin(id, wallet.address, row.participant.address, row.period, hooks),
+                                `Rejected ${shortAddress(row.participant.address)} for period ${row.period + 1}. They can resubmit in the same period.`,
+                              )
+                            }
+                          >
+                            Reject ✕
+                          </button>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
       </section>

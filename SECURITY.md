@@ -182,4 +182,10 @@ Magic-byte sniffing rejects SVG and renamed scripts. Files delete
 24 hours after the challenge ends via cleanup on proof requests.
 Known limit: cleanup is lazy, so a file can sit past 24 hours if
 nobody touches proof endpoints; it is still never served after
-expiry because reads check the end time first.
+expiry because reads check the end time first. Still photos are
+normalized to JPEG client-side before hashing, and the file route
+can serve a resized JPEG display copy made server-side with
+sharp; the stored original and its on-chain fingerprint are
+unchanged. Undecodable still images are rejected at upload, and
+the client decode-checks fetched previews so failures show a
+plain retry message instead of a broken image.

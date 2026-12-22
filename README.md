@@ -385,7 +385,13 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   on-chain, and only the referee, creator or a challenge
   participant, proven by a wallet signature, can fetch it. Files
   delete 24 hours after the challenge ends (cleanup runs on proof
-  requests). Demo proof stays in the browser session only.
+  requests). Demo proof stays in the browser session only. Still
+  photos are normalized to a resized JPEG in the browser before
+  the fingerprint is taken, and viewing serves a server-made
+  resized JPEG display copy, so large or EXIF-rotated phone
+  photos do not show as broken previews. The referee queue is a
+  compact 80px-thumbnail list, 10 per page with search, and only
+  the visible page previews are fetched.
 
 ## How it works
 

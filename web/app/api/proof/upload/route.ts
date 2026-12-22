@@ -6,6 +6,7 @@ import {
   isVideoKind,
   MAX_PHOTO_BYTES,
   MAX_VIDEO_BYTES,
+  proofImageDecodable,
   rateLimited,
   saveProof,
   sha256Hex,
@@ -57,6 +58,12 @@ export async function POST(req: NextRequest) {
   if (!isVideoKind(kind) && file.size > MAX_PHOTO_BYTES) {
     return NextResponse.json(
       { error: "That photo is over 5MB. Pick a smaller one." },
+      { status: 400 },
+    );
+  }
+  if (!(await proofImageDecodable(bytes, kind))) {
+    return NextResponse.json(
+      { error: "That photo could not be read. Use a JPG or PNG photo." },
       { status: 400 },
     );
   }
