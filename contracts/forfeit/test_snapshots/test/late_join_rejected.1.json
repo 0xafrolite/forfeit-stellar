@@ -60,9 +60,6 @@
                   "u32": 2
                 },
                 {
-                  "u32": 10
-                },
-                {
                   "u32": 0
                 }
               ]
@@ -199,6 +196,38 @@
                   },
                   {
                     "key": {
+                      "symbol": "charity_amount"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "charity_paid"
+                    },
+                    "val": {
+                      "bool": false
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "claim_amount"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "claimed_count"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "creator"
                     },
                     "val": {
@@ -215,18 +244,26 @@
                   },
                   {
                     "key": {
-                      "symbol": "id"
+                      "symbol": "failed_count"
                     },
                     "val": {
-                      "u64": "1"
+                      "u32": 0
                     }
                   },
                   {
                     "key": {
-                      "symbol": "max_participants"
+                      "symbol": "finisher_count"
                     },
                     "val": {
-                      "u32": 10
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "id"
+                    },
+                    "val": {
+                      "u64": "1"
                     }
                   },
                   {
@@ -324,35 +361,16 @@
                     "val": {
                       "string": "6am club"
                     }
-                  }
-                ]
-              }
-            }
-          },
-          "ext": "v0"
-        },
-        "live_until": 294020
-      },
-      {
-        "entry": {
-          "last_modified_ledger_seq": 0,
-          "data": {
-            "contract_data": {
-              "ext": "v0",
-              "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK3IM",
-              "key": {
-                "vec": [
-                  {
-                    "symbol": "Participants"
                   },
                   {
-                    "u64": "1"
+                    "key": {
+                      "symbol": "total_claimed"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
                   }
                 ]
-              },
-              "durability": "persistent",
-              "val": {
-                "vec": []
               }
             }
           },

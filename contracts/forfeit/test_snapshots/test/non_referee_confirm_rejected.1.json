@@ -60,9 +60,6 @@
                   "u32": 2
                 },
                 {
-                  "u32": 10
-                },
-                {
                   "u32": 0
                 }
               ]
@@ -336,6 +333,38 @@
                   },
                   {
                     "key": {
+                      "symbol": "charity_amount"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "charity_paid"
+                    },
+                    "val": {
+                      "bool": false
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "claim_amount"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "claimed_count"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "creator"
                     },
                     "val": {
@@ -352,18 +381,26 @@
                   },
                   {
                     "key": {
-                      "symbol": "id"
+                      "symbol": "failed_count"
                     },
                     "val": {
-                      "u64": "1"
+                      "u32": 0
                     }
                   },
                   {
                     "key": {
-                      "symbol": "max_participants"
+                      "symbol": "finisher_count"
                     },
                     "val": {
-                      "u32": 10
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "id"
+                    },
+                    "val": {
+                      "u64": "1"
                     }
                   },
                   {
@@ -461,6 +498,14 @@
                     "val": {
                       "string": "6am club"
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "total_claimed"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
                   }
                 ]
               }
@@ -553,6 +598,14 @@
                   },
                   {
                     "key": {
+                      "symbol": "claimed"
+                    },
+                    "val": {
+                      "bool": false
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "confirmed_checkins"
                     },
                     "val": {
@@ -565,6 +618,22 @@
                     },
                     "val": {
                       "bool": false
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "finisher"
+                    },
+                    "val": {
+                      "bool": false
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "index"
+                    },
+                    "val": {
+                      "u32": 0
                     }
                   },
                   {
@@ -601,20 +670,19 @@
               "key": {
                 "vec": [
                   {
-                    "symbol": "Participants"
+                    "symbol": "ParticipantIndex"
                   },
                   {
                     "u64": "1"
+                  },
+                  {
+                    "u32": 0
                   }
                 ]
               },
               "durability": "persistent",
               "val": {
-                "vec": [
-                  {
-                    "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARQG5"
-                  }
-                ]
+                "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARQG5"
               }
             }
           },
