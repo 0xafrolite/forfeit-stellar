@@ -28,14 +28,15 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 - [x] Live demo script (`scripts/demo.mjs`): friendbot-fund, deploy, create,
   4 join/stake, check-ins, referee confirms, 1 flakes, mark_failed, settle,
   balance verification, prints every tx hash. `NETWORK=testnet|futurenet`.
-- [x] Railway project `forfeit-stellar` + `web` service created (IDs in
-  `DEPLOYMENT.md`); existing projects untouched
-- [x] GitHub repo created by owner + selected for integration; snapshot pushes live
+- [x] Railway project `forfeit-stellar` + `web` service (root directory `/web`),
+  connected to this GitHub repo — **auto-deploy on push**:
+  https://web-production-7b601819.up.railway.app
+- [x] GitHub repo live: https://github.com/Okiki3/forfeit-stellar
+  (first snapshot push `c8221f85`, 22 Dec)
 
 ### In progress
 - [ ] Next.js web app with demo mode (`web/` — landing, create, challenge, referee panel); build verification pending
 - [ ] Stellar **testnet** deployment (see blocker below) + live demo flow
-- [ ] Railway deployment of the web app from this repo (live URL will land here)
 
 ### Blockers
 - **Testnet deploy blocked by rent fees (22 Dec):** simulating WASM upload on
@@ -120,7 +121,7 @@ testnet-only, valueless).
 ## Deployment
 
 - **Stellar testnet contract:** _deploy blocked by testnet rent fees on 22 Dec — see `DEPLOYMENT.md`; full loop proven live on futurenet meanwhile_
-- **Web app (Railway):** _pending first deploy_
+- **Web app (Railway):** https://web-production-7b601819.up.railway.app (auto-deploys from `main`, root `/web`)
 
 ## What's mocked / honest limitations
 

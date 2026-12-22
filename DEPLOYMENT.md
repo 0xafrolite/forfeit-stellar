@@ -43,9 +43,9 @@ demo script end to end. Latest run record: `scripts/deployment-futurenet.json`
 - Project: `forfeit-stellar` (`11a811ac-7339-435c-b55b-b7aea8b6ec90`)
 - Environment: `production` (`f1e3155a-812f-4118-8903-41df9dafde52`)
 - Service: `web` (`84fd89a9-b1e8-44b9-8836-49c6ffbe393f`)
-- Live URL: _pending first deploy_
-- Preferred source: GitHub repo `Okiki3/forfeit-stellar`, root directory `web`,
-  auto-deploy on push.
+- Live URL: https://web-production-7b601819.up.railway.app
+- Source: GitHub repo `Okiki3/forfeit-stellar` @ `main`, root directory `/web`,
+  auto-deploy on push (connected 22 Dec 2026; first deployment `c684d523` from commit `c8221f85`)
 
 ## Demo keys
 
