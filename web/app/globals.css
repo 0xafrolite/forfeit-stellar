@@ -419,3 +419,6 @@ table.payouts tr.total td{font-weight:var(--weight-black);border-top:2px solid v
 .proof-retention{grid-column:1/-1}
 .proof-thumb-link{display:grid;gap:var(--s1);margin:var(--s2) 0;text-decoration:none}
 .proof-thumb-link .proof-thumb{width:96px;height:96px}
+
+/* Wallet connect error: shown under the header button, never as a strip replacing the modal */
+.wallet-connect-error{position:absolute;right:0;top:calc(100% + var(--s2));width:min(320px,92vw);background:var(--surface);border:1px solid var(--danger-border);border-radius:var(--radius-lg);padding:var(--s4);z-index:60;box-shadow:var(--shadow-md);color:var(--danger);font-size:var(--text-small);line-height:var(--leading-small)}
