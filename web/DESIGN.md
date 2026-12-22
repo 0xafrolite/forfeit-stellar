@@ -19,16 +19,21 @@ Fixed sizes with fixed line heights. Mobile values swap in once at 640px.
 | small | 14/21 | 14/21 | Hints, captions under stats, footer |
 | caption | 12/16 | 12/16 | Eyebrows, stat labels, pills, table heads |
 
-Weights: 400 regular, 600 medium, 700 bold, 900 black for display and
-headings. Headings use -0.02em tracking. Captions are uppercase with 0.12em
-tracking. Numbers that can change use tabular figures.
+Weights (founder feedback 22 Dec, everything read too bold): 400 regular
+body, 500 medium for labels, pills, eyebrows and nav, 600 semibold for
+card titles, stat figures, buttons and form labels, 650 bold and 700
+maximum for page and section headings. Only the logo uses 800. Nothing
+else ships at 800 or 900. Headings use -0.015em tracking. Captions are
+uppercase with 0.08em tracking. Body line height is 1.55 or more.
+Numbers that can change use tabular figures. Green is an accent for
+status and amounts only, never a whole bold line.
 
 ## Spacing
 
 4pt scale only: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64 (`--s1` to `--s16`).
 
 - Page gutter: 20px desktop, 16px mobile. Container max width 1080px.
-- Section spacing: 64px desktop, 48px mobile.
+- Section spacing: 48px desktop, 32px mobile.
 - Card and panel padding: 24px desktop, 20px mobile.
 - Grid gaps: 16px. Form field gaps: 20px. Inline gaps: 12px.
 - Hero padding: 64px top desktop, 32px mobile.
@@ -58,11 +63,14 @@ Radius: 8 small, 12 inputs and cells, 16 cards and panels, 24 hero card,
   bold, hint in small secondary text, error in small danger text, focus
   ring is primary border plus soft green shadow.
 - Cards and panels: white surface, 1px border, 16px radius, 24px padding.
-- Challenge list cards are compact (founder feedback 22 Dec): 16px padding
-  desktop, 14px mobile, one small badge row, title clamped to two lines,
-  one meta line, one inline stats row (pot, stake, players). No giant
-  stat columns, no referee or exact date on the card; those live on the
-  detail page. Target about 120 to 140px tall on mobile.
+- Challenge list cards are compact (founder feedback 22 Dec): 18px padding
+  desktop, 16px mobile, one light badge row, semibold title clamped to
+  two lines, one regular muted meta line, one inline stats row (pot,
+  stake, players) under a light divider, small grey uppercase labels and
+  semibold figures. Internal gaps 6 to 12px so text breathes without
+  the card growing. No giant stat columns, no referee or exact date on
+  the card; those live on the detail page. Target about 140 to 160px
+  tall on mobile.
 - Pills: caption size, pill radius, soft tint backgrounds only.
 - Avatars: 32, 40, 56px. Streak cells 40px, 36px on mobile.
 - Header: sticky, 72px desktop and 64px mobile height, blurred
