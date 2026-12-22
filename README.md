@@ -292,6 +292,14 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   Sources: kit 2.8.0 module source in node_modules
   (albedo.module.js, xbull.module.js, sdk/utils.js parseError),
   @albedo-link/intent transport and intent-errors (code -4).
+  Systemic root cause found same evening: connect called
+  kit.getAddress(), which in kit 2.8.0 only returns the cached
+  activeAddress and throws { code: -1, message: "No wallet has
+  been connected." } before any connection, so every row failed
+  instantly and no approval window ever opened. Correct call is
+  kit.fetchAddress(), which asks the selected module and opens
+  the approval window. Fixed in connectRow, verified against
+  kit sdk/kit.js source.
 
 ### In progress
 - [ ] Founder real-wallet click-through on iPad, Android and desktop (web wallets: Albedo or xBull, no app install)

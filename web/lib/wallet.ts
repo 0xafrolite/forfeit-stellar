@@ -356,11 +356,20 @@ export async function connectRow(row: WalletRow): Promise<ConnectedWallet> {
   let timedOut = false;
   try {
     kit.setWallet(row.moduleId);
+    // fetchAddress, not getAddress: in kit 2.8.0 getAddress only
+    // returns the kit cached activeAddress and throws
+    // { code: -1, message: "No wallet has been connected." } when
+    // nobody has connected yet. Calling it here made EVERY row
+    // fail instantly with that plain object, which String(err)
+    // then printed as [object Object]. fetchAddress is the call
+    // that asks the selected module for the address, which is
+    // what opens the Albedo/xBull approval window or the
+    // extension prompt. Verified in kit sdk/kit.js source.
     // If the approval popup is blocked, Albedo and xBull promises
     // can hang forever with no rejection. Bound the wait and say
     // what to do instead of spinning or printing a raw object.
     ({ address } = await Promise.race([
-      kit.getAddress(),
+      kit.fetchAddress(),
       new Promise<never>((_, reject) => {
         window.setTimeout(() => {
           timedOut = true;
