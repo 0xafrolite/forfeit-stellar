@@ -18,7 +18,7 @@ target submission 28 Dec). Standalone project.
 
 ## Status / handoff
 
-_Last updated: 22 Dec 2026, founder corrections round 4 (build day 1). This section is
+_Last updated: 22 Dec 2026, founder feature round 5 (build day 1). This section is
 the living handoff, update it at every milestone so anyone (human or agent) can
 continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 
@@ -81,6 +81,18 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   fixed at contract level by the owner; full loop settled again (see
   `DEPLOYMENT.md`). Joining closes when the challenge starts, in the
   contract and in the web UI; the create form sets a future start date.
+
+- [x] Founder feature round 5 (22 Dec): challenges list page at
+  `/challenges` with Active, Upcoming and Ended tabs with counts, cards
+  showing pot, stake, players, referee, status and plain timing
+  ("Starts in 6 days", "Starts in 5 hours", "Started 2 days ago, ends
+  in 5 days", "Ended 3 days ago") plus exact date and time. Seeded demo
+  challenges cover all three states (2 active, 2 upcoming, 2 ended) and
+  user-created challenges appear in the right group. Create form now
+  takes a start date and time (default tomorrow 6:00am local) with a
+  live countdown interpretation, so challenges can be created ahead of
+  time. Upcoming challenges show joining open with a countdown and
+  cannot check in before they start. Nav and landing link to the list.
 
 ### In progress
 - [ ] Live wallet staking in the web app against the testnet contract

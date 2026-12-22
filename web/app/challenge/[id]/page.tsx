@@ -17,6 +17,7 @@ import {
   xlmToStroops,
 } from "../../../lib/forfeit";
 import { useChallenges } from "../../../lib/store";
+import { formatExact, groupOf, startAtOf, timingLine } from "../../../lib/time";
 
 const CELL_SYMBOL: Record<string, string> = {
   confirmed: "✓",
@@ -154,13 +155,16 @@ export default function ChallengePage({
   const pot = potStroops(c);
   const stake = BigInt(c.stakeStroops);
   const ended = c.status === "ended" || c.status === "settled";
+  const group = groupOf(c);
+  const upcoming = group === "upcoming";
+  const startAt = startAtOf(c);
   const pendingCheckins = c.checkins.filter((ci) => ci.status === "pending");
   const nameOf = (pid: string) =>
     c.participants.find((p) => p.id === pid)?.name ?? "Unknown";
   const eligibleForCheckin = c.participants.filter(
     (p) =>
       p.status === "active" &&
-      !ended &&
+      group === "active" &&
       (p.days[c.currentDay - 1] === "none" || p.days[c.currentDay - 1] === "rejected"),
   );
   const daysLeft = Math.max(0, c.durationDays - c.currentDay + 1);
@@ -245,9 +249,7 @@ export default function ChallengePage({
       name,
       addressLabel: "Demo player",
       status: "active",
-      days: Array.from({ length: c.durationDays }, (_, i) =>
-        i < c.currentDay - 1 ? "missed" : i === c.currentDay - 1 ? "none" : "upcoming",
-      ),
+      days: Array.from({ length: c.durationDays }, () => "upcoming" as const),
     };
     updateChallenge(c.id, (ch) => {
       ch.participants.push(participant);
@@ -335,6 +337,11 @@ export default function ChallengePage({
         </span>
         <h1>{c.title}</h1>
         <p className="goal">{c.goal}</p>
+        <p className="card-timing challenge-timing">
+          <strong>{timingLine(c)}</strong>
+          {startAt && upcoming ? <span> · {formatExact(startAt)} · joining is open</span> : null}
+          {!upcoming && !ended ? <span> · joining is closed</span> : null}
+        </p>
         <div className="challenge-actions">
           <ShareButton
             title={`Forfeit: ${c.title}`}
@@ -423,14 +430,22 @@ export default function ChallengePage({
           <div className="stat-card">
             <div className="stat-label">Progress</div>
             <div className="stat-value">
-              {ended ? "Ended" : `Day ${c.currentDay} / ${c.durationDays}`}
+              {ended
+                ? "Ended"
+                : upcoming
+                  ? timingLine(c).replace("Starts ", "Starts ")
+                  : `Day ${c.currentDay} / ${c.durationDays}`}
             </div>
             <div className="stat-sub">
               {c.status === "settled"
                 ? "Winners paid"
                 : ended
                   ? "Ready to pay out"
-                  : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left, including today`}
+                  : upcoming
+                    ? startAt
+                      ? `${formatExact(startAt)}. Join before then.`
+                      : "Join before it starts."
+                    : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left, including today`}
             </div>
           </div>
           <div className="stat-card">
@@ -454,7 +469,9 @@ export default function ChallengePage({
       <section className="panel streak-panel" aria-labelledby="streak-heading">
         <h2 id="streak-heading">Players and streaks</h2>
         <p className="panel-lede">
-          Each box is one day. Miss too many days and you are out.
+          {upcoming
+            ? "Players are in and waiting. Check-ins begin when the challenge starts."
+            : "Each box is one day. Miss too many days and you are out."}
         </p>
         {c.participants.length === 0 ? (
           <p className="notice">Nobody has joined yet. Join below to start the pot.</p>
@@ -471,10 +488,10 @@ export default function ChallengePage({
                     <th
                       key={i}
                       scope="col"
-                      className={!ended && i === c.currentDay - 1 ? "today-col" : undefined}
+                      className={group === "active" && i === c.currentDay - 1 ? "today-col" : undefined}
                     >
                       D{i + 1}
-                      {!ended && i === c.currentDay - 1 ? (
+                      {group === "active" && i === c.currentDay - 1 ? (
                         <span className="today-dot" aria-label="today" />
                       ) : null}
                     </th>
@@ -537,8 +554,9 @@ export default function ChallengePage({
       <section className="panel" id="referee-panel" aria-labelledby="referee-heading">
         <h2 id="referee-heading">Referee: {c.refereeName}</h2>
         <p className="panel-lede">
-          Only the referee can approve proof. In this demo, you play the
-          referee. Check the proof below.
+          {upcoming
+            ? "No proof yet. The referee starts checking proof when the challenge begins."
+            : "Only the referee can approve proof. In this demo, you play the referee. Check the proof below."}
         </p>
         {pendingCheckins.length === 0 ? (
           <p className="notice">No proof waiting. The referee can relax for now.</p>
@@ -601,7 +619,7 @@ export default function ChallengePage({
         )}
       </section>
 
-      {!ended && (
+      {group === "active" && (
         <section className="panel" id="checkin-panel" aria-labelledby="checkin-heading">
           <h2 id="checkin-heading">Check in: day {c.currentDay}</h2>
           <p className="panel-lede">
@@ -702,7 +720,7 @@ export default function ChallengePage({
         </section>
       )}
 
-      {!ended && c.currentDay > 1 && (
+      {group === "active" && (
         <section className="panel" aria-labelledby="join-heading">
           <h2 id="join-heading">Joining is closed</h2>
           <p className="panel-lede">
@@ -713,14 +731,14 @@ export default function ChallengePage({
         </section>
       )}
 
-      {!ended && c.currentDay <= 1 && (
+      {upcoming && (
         <section className="panel" aria-labelledby="join-heading">
           <h2 id="join-heading">Join this challenge</h2>
           <p className="panel-lede">
             Put in {formatXlmExact(stake)} XLM to join. This is a demo, so
             no real money moves. The referee is {c.refereeName}. By joining,
             you accept their decisions. Joining closes when the challenge
-            starts{c.startDate ? ` on ${c.startDate}` : ""}. Proof photos
+            starts{startAt ? ` ${timingLine(c).toLowerCase()}, ${formatExact(startAt)}` : ""}. Proof photos
             are only shared with your referee and group, and delete 24
             hours after the challenge ends.
           </p>
@@ -825,7 +843,28 @@ export default function ChallengePage({
         )}
 
         <div className="sim-controls">
-          {!ended && (
+          {upcoming && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                updateChallenge(c.id, (ch) => ({
+                  ...ch,
+                  status: "active",
+                  currentDay: 1,
+                  startAt: new Date().toISOString(),
+                  participants: ch.participants.map((p) => ({
+                    ...p,
+                    days: p.days.map((d, i) => (i === 0 ? "none" : d)),
+                  })),
+                }));
+                setMessage("Challenge started. Day 1 check-ins are open, joining is now closed.");
+              }}
+            >
+              Start it now (demo only)
+            </button>
+          )}
+          {group === "active" && (
             <>
               <button
                 type="button"

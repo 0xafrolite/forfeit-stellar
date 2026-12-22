@@ -161,6 +161,21 @@ section[id],.panel[id]{scroll-margin-top:calc(var(--header-height) + var(--s4))}
 .your-challenges{margin-top:var(--s6)}
 .your-challenges h3{font-size:var(--text-h3);line-height:var(--leading-h3);font-weight:var(--weight-black);margin:0 0 var(--s4)}
 .empty-state{color:var(--text-2);border:1px dashed var(--border);border-radius:var(--radius-lg);padding:var(--s5);margin-top:var(--s5);background:var(--surface)}
+.challenge-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:var(--s4)}
+.card-goal{color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-timing{margin:var(--s3) 0 0;color:var(--text-2);font-size:var(--text-small);line-height:var(--leading-small)}
+.card-timing strong{color:var(--primary)}
+.challenge-timing{font-size:var(--text-body);line-height:var(--leading-body)}
+.stat-value.card-pot{font-size:var(--text-h2);line-height:var(--leading-h2)}
+.tab-row{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s6)}
+.tab-pill{display:inline-flex;align-items:center;gap:var(--s2);min-height:var(--tap);padding:var(--s2) var(--s4);border:1.5px solid var(--border);border-radius:var(--radius-pill);background:var(--surface);color:var(--text);font:inherit;font-size:var(--text-body);font-weight:var(--weight-bold);cursor:pointer}
+.tab-pill:hover{border-color:var(--primary)}
+.tab-pill-active{background:var(--primary);border-color:var(--primary);color:#fff}
+.tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 var(--s2);border-radius:var(--radius-pill);background:var(--surface-2);color:var(--text-2);font-size:var(--text-caption);font-weight:var(--weight-bold)}
+.tab-pill-active .tab-count{background:rgba(255,255,255,.22);color:#fff}
+.empty-panel{margin-top:var(--s6);border:1px dashed var(--border);border-radius:var(--radius-lg);padding:var(--s8) var(--s5);background:var(--surface);text-align:center;display:grid;gap:var(--s4);justify-items:center}
+.empty-panel p{color:var(--text-2);max-width:480px;margin:0}
+.start-hint strong{color:var(--primary)}
 
 /* Avatars and flames */
 .avatar{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:var(--text);font-weight:var(--weight-bold);flex:none;border:2px solid var(--surface)}

@@ -5,6 +5,13 @@ import { useState } from "react";
 import type { Challenge, SettlementMode } from "../../lib/forfeit";
 import { formatXlmExact, isStellarAddress, xlmToStroops } from "../../lib/forfeit";
 import { useChallenges } from "../../lib/store";
+import {
+  defaultStart,
+  formatExact,
+  localTimezoneLabel,
+  relativeDistance,
+  toLocalInputValue,
+} from "../../lib/time";
 
 type Errors = Partial<Record<string, string>>;
 
@@ -23,11 +30,7 @@ export default function CreatePage() {
   const [goal, setGoal] = useState("");
   const [stake, setStake] = useState("20");
   const [duration, setDuration] = useState("7");
-  const [startDate, setStartDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
-  });
+  const [startAt, setStartAt] = useState(() => toLocalInputValue(defaultStart()));
   const [required, setRequired] = useState("7");
   const [refereeName, setRefereeName] = useState("");
   const [refereeAddress, setRefereeAddress] = useState("");
@@ -41,9 +44,9 @@ export default function CreatePage() {
     const stakeStroops = xlmToStroops(stake);
     if (stakeStroops === null || stakeStroops <= 0n)
       e.stake = "Enter an amount above zero, like 20.";
-    const today = new Date().toISOString().slice(0, 10);
-    if (!startDate || startDate <= today)
-      e.startDate = "Pick a start date from tomorrow. Joining closes when the challenge starts, so friends need time to join first.";
+    const start = startAt ? new Date(startAt) : null;
+    if (!start || Number.isNaN(start.getTime()) || start.getTime() <= Date.now())
+      e.startAt = "Pick a start date and time in the future. Joining closes when the challenge starts, so friends need time to join first.";
     const dur = Number(duration);
     if (!Number.isInteger(dur) || dur < 1 || dur > 90)
       e.duration = "Duration must be a whole number of days, 1-90.";
@@ -65,9 +68,9 @@ export default function CreatePage() {
     setErrors(e);
     if (Object.keys(e).length > 0) return;
 
-    const today = new Date().toISOString().slice(0, 10);
-    if (!startDate || startDate <= today)
-      e.startDate = "Pick a start date from tomorrow. Joining closes when the challenge starts, so friends need time to join first.";
+    const start = startAt ? new Date(startAt) : null;
+    if (!start || Number.isNaN(start.getTime()) || start.getTime() <= Date.now())
+      e.startAt = "Pick a start date and time in the future. Joining closes when the challenge starts, so friends need time to join first.";
     const dur = Number(duration);
     const challenge: Challenge = {
       id: `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -78,10 +81,10 @@ export default function CreatePage() {
       requiredCheckins: Number(required),
       refereeName: refereeName.trim(),
       refereeAddress: refereeAddress.trim(),
-      startDate,
+      startAt: new Date(startAt).toISOString(),
       mode,
-      status: "active",
-      currentDay: 1,
+      status: "open",
+      currentDay: 0,
       participants: [],
       checkins: [],
       isDemo: false,
@@ -195,19 +198,38 @@ export default function CreatePage() {
           </div>
 
           <div className="field">
-            <label htmlFor="startDate">
-              Start date{" "}
-              <span className="hint">- joining closes when the challenge starts</span>
+            <label htmlFor="startAt">
+              Starts on{" "}
+              <span className="hint">- date and time, joining closes then</span>
             </label>
             <input
-              id="startDate"
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              aria-invalid={!!errors.startDate}
-              aria-describedby={errors.startDate ? "err-startDate" : undefined}
+              id="startAt"
+              type="datetime-local"
+              value={startAt}
+              min={toLocalInputValue(new Date())}
+              onChange={(e) => setStartAt(e.target.value)}
+              aria-invalid={!!errors.startAt}
+              aria-describedby={errors.startAt ? "err-startAt" : "start-hint"}
             />
-            {fieldError("startDate")}
+            {fieldError("startAt")}
+            {(() => {
+              const start = startAt ? new Date(startAt) : null;
+              if (!start || Number.isNaN(start.getTime())) return null;
+              const future = start.getTime() > Date.now();
+              return (
+                <p className="hint start-hint" id="start-hint" aria-live="polite">
+                  {future ? (
+                    <>
+                      <strong>Starts {relativeDistance(start)}</strong> ·{" "}
+                      {formatExact(start)} ({localTimezoneLabel()} time).
+                      Friends can join until then.
+                    </>
+                  ) : (
+                    "That time has passed. Pick a time in the future."
+                  )}
+                </p>
+              );
+            })()}
           </div>
 
           <div className="field">

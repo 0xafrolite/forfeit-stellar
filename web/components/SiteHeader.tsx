@@ -7,6 +7,7 @@ import WalletButton from "./WalletButton";
 
 const NAV_LINKS = [
   { href: "/challenge/demo-6am-club?tour=1", label: "Try the demo" },
+  { href: "/challenges", label: "Challenges" },
   { href: "/create", label: "Create" },
   { href: "/profile", label: "Reputation" },
   { href: "/#proof", label: "On-chain proof" },
@@ -43,9 +44,11 @@ export default function SiteHeader() {
   const isActive = (href: string) =>
     href === "/create"
       ? pathname === "/create"
-      : href === "/profile"
-        ? pathname === "/profile"
-        : false;
+      : href === "/challenges"
+        ? pathname === "/challenges"
+        : href === "/profile"
+          ? pathname === "/profile"
+          : false;
 
   return (
     <header className="site-header">

@@ -2,29 +2,40 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Challenge } from "./forfeit";
-import { DEMO_CHALLENGE_ID, seedDemoChallenge } from "./seed";
+import { DEMO_CHALLENGE_ID, SEED_IDS, seedChallenges, seedDemoChallenge } from "./seed";
 
-const STORAGE_KEY = "forfeit:v2";
+const STORAGE_KEY = "forfeit:v3";
+const LEGACY_KEY = "forfeit:v2";
 
 interface StoredState {
   challenges: Challenge[];
 }
 
-function load(): Challenge[] {
+function readStored(key: string): Challenge[] | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [seedDemoChallenge()];
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredState;
-    if (!parsed || !Array.isArray(parsed.challenges) || parsed.challenges.length === 0) {
-      return [seedDemoChallenge()];
-    }
-    if (!parsed.challenges.some((c) => c.id === DEMO_CHALLENGE_ID)) {
-      return [seedDemoChallenge(), ...parsed.challenges];
-    }
+    if (!parsed || !Array.isArray(parsed.challenges)) return null;
     return parsed.challenges;
   } catch {
-    return [seedDemoChallenge()];
+    return null;
   }
+}
+
+function load(): Challenge[] {
+  const current = readStored(STORAGE_KEY);
+  if (current && current.length > 0) {
+    const missingSeeds = seedChallenges().filter(
+      (s) => !current.some((c) => c.id === s.id),
+    );
+    return [...missingSeeds, ...current];
+  }
+  // First run on v3: keep any user-created challenges from v2, fresh seeds
+  // with start times relative to now so Active, Upcoming and Ended read right.
+  const legacy = readStored(LEGACY_KEY) ?? [];
+  const mine = legacy.filter((c) => !SEED_IDS.includes(c.id));
+  return [...seedChallenges(), ...mine];
 }
 
 function save(challenges: Challenge[]) {
@@ -41,7 +52,7 @@ function save(challenges: Challenge[]) {
  * disagrees with stored state.
  */
 export function useChallenges() {
-  const [challenges, setChallenges] = useState<Challenge[]>([seedDemoChallenge()]);
+  const [challenges, setChallenges] = useState<Challenge[]>(() => seedChallenges());
   const [ready, setReady] = useState(false);
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import ChallengeCards from "../components/ChallengeCards";
+import ChallengeCards, { ChallengePreview } from "../components/ChallengeCards";
 import OnchainProof from "../components/OnchainProof";
 import { Avatar } from "../components/ui";
 
@@ -79,6 +79,15 @@ export default function HomePage() {
           already slept in. See what happens to their money.
         </p>
         <ChallengeCards />
+      </section>
+
+      <section className="section" aria-labelledby="challenges-heading">
+        <h2 id="challenges-heading">Active and upcoming challenges</h2>
+        <p className="section-lede">
+          Challenges running now and starting soon. Joining closes when a
+          challenge starts, so get in before day one.
+        </p>
+        <ChallengePreview />
       </section>
 
       <section className="section" aria-labelledby="how-heading">

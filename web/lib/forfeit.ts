@@ -53,6 +53,8 @@ export interface Challenge {
   refereeAddress: string;
   /** ISO date the challenge starts. Joining closes when it starts. */
   startDate?: string;
+  /** ISO date-time the challenge starts. Joining closes at this moment. */
+  startAt?: string;
   mode: SettlementMode;
   status: ChallengeStatus;
   /** 1-indexed current simulated day. durationDays + 1 once ended. */
