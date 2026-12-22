@@ -39,9 +39,16 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   charity, contract emptied. Tx hashes in `DEPLOYMENT.md` /
   `scripts/deployment-futurenet.json`.
 
+- [x] Next.js web app (`web/`): landing, create challenge, challenge page
+  (pot, streak grid, join, check-in with in-browser SHA-256 proof hash,
+  referee confirm/reject panel, settlement breakdown), seeded demo mode
+  clearly labelled simulated, Freighter connect attempt. `npm run build`
+  passes (Next.js 16.5.3); live on Railway (above), routes `/`, `/create`,
+  `/challenge/[id]` verified HTTP 200.
+
 ### In progress
-- [ ] Next.js web app with demo mode (`web/` — landing, create, challenge, referee panel); build verification pending
-- [ ] Stellar **testnet** deployment (see blocker below) + live demo flow
+- [ ] Stellar **testnet** deployment (see blocker below) + live demo flow —
+  retry `make demo` as testnet rent resamples
 
 ### Blockers
 - **Testnet deploy blocked by rent fees (22 Dec):** simulating WASM upload on
