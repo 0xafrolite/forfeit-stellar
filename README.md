@@ -94,6 +94,23 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   time. Upcoming challenges show joining open with a countdown and
   cannot check in before they start. Nav and landing link to the list.
 
+- [x] Wallet connect modal (22 Dec): Connect wallet opens a proper
+  modal on desktop (centered) and mobile (bottom sheet), listing
+  Stellar wallets only (Freighter, Albedo, xBull, LOBSTR, Hana) with
+  plain copy: "Forfeit runs on Stellar testnet. Pick a Stellar wallet."
+  Freighter connects through its extension approval and checks the
+  wallet is on testnet; Albedo approves in its popup; app wallets open
+  the wallet app or install page, then the user confirms their address.
+  Connected state shows a shortened address with copy, explorer
+  (testnet) and disconnect menu, persisted in local storage. No fake
+  connection states, and EVM wallets are not offered because they
+  cannot sign Stellar transactions. Note: Stellar Wallets Kit was
+  evaluated first, but its package install was blocked by an
+  execution-risk check in this environment, so the modal is a custom
+  design-system implementation in `web/components/WalletButton.tsx`.
+  Live staking transactions from the connected wallet are still the
+  next step.
+
 ### In progress
 - [ ] Live wallet staking in the web app against the testnet contract
   (proof section already wired to the testnet contract ID in
