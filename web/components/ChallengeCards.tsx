@@ -118,7 +118,7 @@ export function ChallengeCard({
             {" · "}
           </>
         ) : null}
-        Referee: {c.refereeName}
+        Referee (demo): {c.refereeName}
       </p>
       {featured && (
         <p>

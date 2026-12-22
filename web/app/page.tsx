@@ -120,7 +120,8 @@ export default function HomePage() {
             <h3>A referee checks your proof</h3>
             <p>
               The person who creates the challenge picks a referee, and
-              everyone sees who it is before joining. The referee only says
+              everyone sees who it is before joining. In a live challenge
+              the referee is a wallet address, so only that wallet can say
               yes or no to proof. They can never touch the money.
             </p>
           </div>

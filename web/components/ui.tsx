@@ -104,26 +104,28 @@ export function ShareButton({
   text,
   className = "btn btn-ghost btn-small",
   label = "Copy invite link",
+  url,
 }: {
   title: string;
   text: string;
   className?: string;
   label?: string;
+  url?: string;
 }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   async function onShare() {
-    const url = window.location.href;
+    const shareUrl = url ?? window.location.href;
     try {
       if (navigator.share) {
-        await navigator.share({ title, text, url });
+        await navigator.share({ title, text, url: shareUrl });
         return;
       }
       throw new Error("no web share");
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
       try {
-        await navigator.clipboard.writeText(`${text} ${url}`);
+        await navigator.clipboard.writeText(`${text} ${shareUrl}`);
         setState("copied");
       } catch {
         setState("failed");
@@ -135,7 +137,7 @@ export function ShareButton({
   return (
     <button type="button" className={className} onClick={onShare} aria-live="polite">
       {state === "copied"
-        ? "✓ Invite link copied"
+        ? "✓ Copied"
         : state === "failed"
           ? "Copy failed, copy the URL above"
           : `🔗 ${label}`}

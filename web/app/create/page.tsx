@@ -127,9 +127,7 @@ export default function CreatePage() {
         e.wallet = "Connect your wallet first. Creating a live challenge is a testnet transaction your wallet signs.";
     } else {
       if (cleanText(refereeName, 80).length < 2)
-        e.refereeName = "Name the referee, participants see who judges them before joining.";
-      if (refereeAddress.trim() && !isValidStellarAddress(refereeAddress.trim()))
-        e.refereeAddress = "That does not look like a valid wallet address. It starts with G and has 56 characters. You can also leave it blank.";
+        e.refereeName = "Add a referee name label for the demo, so participants see who is meant to judge proof.";
     }
     return e;
   }
@@ -162,7 +160,7 @@ export default function CreatePage() {
         durationDays: periods,
         requiredCheckins: Number(required),
         refereeName: cleanText(refereeName, 80),
-        refereeAddress: refereeAddress.trim(),
+        refereeAddress: "",
         startAt: new Date(startAt).toISOString(),
         mode,
         status: "open",
@@ -484,8 +482,7 @@ export default function CreatePage() {
           {!live && (
             <div className="field">
               <label htmlFor="refereeName">
-                Referee name{" "}
-                <span className="hint">- shown to everyone before they join</span>
+                Referee name (demo label)
               </label>
               <input
                 id="refereeName"
@@ -494,21 +491,30 @@ export default function CreatePage() {
                 onChange={(e) => setRefereeName(e.target.value)}
                 placeholder="e.g. Maya, my sister"
                 aria-invalid={!!errors.refereeName}
-                aria-describedby={errors.refereeName ? "err-refereeName" : undefined}
+                aria-describedby={errors.refereeName ? "err-refereeName refereeName-hint" : "refereeName-hint"}
               />
+              <p className="hint" id="refereeName-hint">
+                Demo only: this is just a name label. It does not prove who
+                anyone is, and anyone using this browser can test the
+                referee buttons. In a live challenge, the referee is a
+                wallet address instead.
+              </p>
               {fieldError("refereeName")}
             </div>
           )}
 
+          {live && (
           <div className="field">
             <label htmlFor="refereeAddress">
-              Referee wallet address{" "}
-              <span className="hint">
-                {live
-                  ? "- only this wallet can approve proof"
-                  : "(optional)"}
-              </span>
+              Referee wallet address
             </label>
+            <p className="hint" id="refereeAddress-hint">
+              Only this wallet can confirm or reject proof. The name does
+              not matter, the wallet proves who the referee is. Send them
+              the challenge link after creating it. They open the link,
+              connect that exact wallet, and the referee controls appear
+              for them. Nobody else gets those controls.
+            </p>
             <input
               id="refereeAddress"
               value={refereeAddress}
@@ -518,7 +524,7 @@ export default function CreatePage() {
               onChange={(e) => setRefereeAddress(e.target.value)}
               placeholder="G... (56 characters)"
               aria-invalid={!!errors.refereeAddress}
-              aria-describedby={errors.refereeAddress ? "err-refereeAddress" : undefined}
+              aria-describedby={errors.refereeAddress ? "err-refereeAddress refereeAddress-hint" : "refereeAddress-hint"}
             />
             {fieldError("refereeAddress")}
             {live && wallet && refereeAddress.trim() === wallet.address && (
@@ -529,6 +535,7 @@ export default function CreatePage() {
               </p>
             )}
           </div>
+          )}
 
           <div className="field full">
             <span id="mode-label" className="field-label">

@@ -18,7 +18,7 @@ target submission 28 Dec). Standalone project.
 
 ## Status / handoff
 
-_Last updated: 22 Dec 2026, security hardening round (build day 1). This section is
+_Last updated: 22 Dec 2026, referee identity clarity fix (build day 1). This section is
 the living handoff, update it at every milestone so anyone (human or agent) can
 continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 
@@ -132,17 +132,40 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   (`hideUnsupportedWallets`), the header Connect button first shows
   a plain sheet separating wallet apps from in-browser wallets
   (Albedo, xBull), and the official kit WalletConnect module is
-  wired for Hana, LOBSTR and Freighter apps. WalletConnect needs
-  our own free Reown project ID: set
-  `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` in Railway web variables
-  (see `web/.env.example`) and redeploy, then tapping Connect on a
-  phone opens the wallet app for approval. Until then, Hana users
-  open the site in the Hana in-app browser (copy link button in
-  the sheet) and connect and sign there. No tap sends users to a
+  wired for Hana, LOBSTR and Freighter apps. Update 22 Dec 17:16
+  GMT: founder provided the Reown project ID and
+  `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is now set in Railway web
+  variables (value lives only in Railway, `.env.example` stays a
+  placeholder) and the web service was redeployed from GitHub main;
+  live bundle verified carrying the enabled WalletConnect path and
+  CSP allows the WalletConnect relay hosts. Tapping Connect on a
+  phone should now open the wallet app for approval; founder phone
+  click-through with Hana is the remaining check. Hana in-app
+  browser path remains as fallback. No tap sends users to a
   wallet marketing website. Kit 2.8.0 is the latest stable release
   (v3 is beta), checked 22 Dec. Sources:
   https://www.stellarwalletskit.dev/wallets/wallet-connect.html and
   https://www.stellarwalletskit.dev/wallets/supported-wallets-v3.html
+
+- [x] Referee identity clarity (22 Dec, founder question): demo referee
+  name is now labelled everywhere as a demo label only, with plain copy
+  that it proves nobody's identity and anyone using that browser can
+  test the referee buttons; the demo create form no longer asks for a
+  referee wallet address. Live create explains the referee is a wallet
+  address set at creation, only that wallet can confirm or reject
+  proof, and the referee claims the role by opening the challenge link
+  and connecting that exact wallet. Live challenge page shows referee
+  controls only when the connected wallet matches the referee address,
+  otherwise it states which wallet to connect, and a "Copy referee
+  invite" button shares ready-made instructions with the link.
+  Role based UI: live referee accept/decline controls render only when
+  the connected wallet equals the referee address; participants and
+  viewers see proof status and the referee address, no buttons. Demo
+  defaults to Participant view with referee actions hidden, plus a
+  clearly labelled "Demo view: Participant / Referee" toggle to test
+  the referee flow intentionally. Creator cancel is creator wallet
+  only in live mode; mark failed and payout are permissionless and
+  labelled as anyone-can-trigger, not referee actions.
   (Hana and LOBSTR listed as browser extension injection,
   WalletConnect needs your own project ID),
   https://support.hanawallet.io/en/articles/9909964-what-is-hana-wallet

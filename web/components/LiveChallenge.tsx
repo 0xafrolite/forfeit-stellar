@@ -408,9 +408,22 @@ export default function LiveChallenge({ idText }: { idText: string }) {
               {shortAddress(c.creator)}
             </a>
             {isCreator ? " (that is you)" : ""}, and shown to everyone before
-            they join. The referee only approves or rejects proof. They can
-            never touch the money. Charity money always goes to the Forfeit
-            charity pool in the footer.
+            they join. The referee is this wallet address, not a name. Only
+            this wallet can confirm or reject proof, and the contract checks
+            the signature on every decision.{" "}
+            {isReferee
+              ? "That wallet is connected now, so the referee controls below are yours."
+              : `Connect wallet ${shortAddress(c.referee)} to judge proof. Other wallets never see the referee controls.`}{" "}
+            The referee can never touch the money. Charity money always goes
+            to the Forfeit charity pool in the footer.
+          </p>
+          <p>
+            <ShareButton
+              title={`You are the referee: ${c.title}`}
+              text={`You are the referee for "${c.title}" on Forfeit (Stellar testnet). Open this link, connect wallet ${shortAddress(c.referee)}, and the referee controls will appear so you can confirm or reject proof:`}
+              label="Copy referee invite"
+              url={typeof window !== "undefined" ? `${window.location.origin}/live/${id.toString()}` : undefined}
+            />
           </p>
         </div>
 
@@ -856,8 +869,8 @@ export default function LiveChallenge({ idText }: { idText: string }) {
         <h2 id="live-referee-heading">Referee</h2>
         <p className="panel-lede">
           {isReferee
-            ? "You are the referee. Approve or reject the proof below. Your wallet signs each decision."
-            : "Only the referee wallet can approve or reject proof. Proof fingerprints below are read from the contract."}
+            ? "You are the referee. Your connected wallet matches the referee address set at creation. Approve or reject the proof below. Your wallet signs each decision."
+            : `Referee: ${shortAddress(c.referee)}. Connect that wallet to judge proof. Your current wallet does not get referee controls, and the contract would reject a decision signed by any other wallet.`}
         </p>
         {pending.length === 0 ? (
           <p className="notice">No proof waiting. The referee can relax for now.</p>
@@ -878,6 +891,9 @@ export default function LiveChallenge({ idText }: { idText: string }) {
                   this fingerprint before you decide.
                 </p>
               </div>
+              {!isReferee && (
+                <span className="pill">Waiting for referee</span>
+              )}
               {isReferee && wallet && (
                 <div className="pending-actions">
                   <button

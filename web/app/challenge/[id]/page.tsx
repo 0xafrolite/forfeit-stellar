@@ -111,6 +111,9 @@ export default function ChallengePage({
   const [proofImages, setProofImages] = useState<Record<string, string>>({});
   const [, setLastHash] = useState("");
   const [tour, setTour] = useState(false);
+  // Demo role view. Participant is the default, so referee actions are
+  // hidden until someone deliberately switches to test the referee flow.
+  const [demoRole, setDemoRole] = useState<"participant" | "referee">("participant");
   const proofImagesRef = useRef<Record<string, string>>({});
   const previewRef = useRef("");
 
@@ -194,9 +197,9 @@ export default function ChallengePage({
   const TOUR_STEPS = [
     {
       title: "Check the waiting proof",
-      body: "You are the referee for this demo. Approve or reject the proof waiting below.",
+      body: "Referee actions are hidden in participant view. Switch the demo view to Referee to test approving or rejecting the waiting proof.",
       target: "#referee-panel",
-      cta: "Check the proof ↓",
+      cta: "Switch to referee view ↓",
     },
     {
       title: "Check in the last friend",
@@ -397,7 +400,15 @@ export default function ChallengePage({
             </ol>
             <h2>{activeStep.title}</h2>
             <p>{activeStep.body}</p>
-            {activeStep.target.startsWith("#") ? (
+            {tourStep === 1 && demoRole !== "referee" ? (
+              <a
+                href="#referee-panel"
+                className="btn btn-primary btn-small"
+                onClick={() => setDemoRole("referee")}
+              >
+                {activeStep.cta}
+              </a>
+            ) : activeStep.target.startsWith("#") ? (
               <a href={activeStep.target} className="btn btn-primary btn-small">
                 {activeStep.cta}
               </a>
@@ -422,13 +433,50 @@ export default function ChallengePage({
         )}
 
         <div className="referee-banner" role="note">
-          <strong>Referee: {c.refereeName}</strong>
+          <strong>Referee (demo label): {c.refereeName}</strong>
           <p>
-            Chosen by the person who created this challenge, and shown to
-            everyone before they join. The referee only approves or rejects
-            proof. They can never touch the money.
+            This name is only a label in the demo. It does not prove who
+            anyone is. You are viewing as a participant, so referee actions
+            are hidden. Switch the demo view below only if you want to test
+            the referee flow. In a live challenge, the referee is a wallet
+            address set at creation, and only that wallet can confirm or
+            reject proof.
           </p>
         </div>
+
+        <fieldset className="panel" aria-label="Demo view">
+          <legend className="field-label">Demo view</legend>
+          <div className="radio-row" role="radiogroup" aria-label="Demo view">
+            <label className="radio-card">
+              <input
+                type="radio"
+                name="demoRole"
+                value="participant"
+                checked={demoRole === "participant"}
+                onChange={() => setDemoRole("participant")}
+              />
+              <strong>Participant</strong>
+              <span className="radio-desc">
+                What players and viewers see. Proof status only, no referee
+                actions.
+              </span>
+            </label>
+            <label className="radio-card">
+              <input
+                type="radio"
+                name="demoRole"
+                value="referee"
+                checked={demoRole === "referee"}
+                onChange={() => setDemoRole("referee")}
+              />
+              <strong>Referee</strong>
+              <span className="radio-desc">
+                Test the referee flow. Demo only, anyone can switch here.
+                Live mode checks the connected wallet instead.
+              </span>
+            </label>
+          </div>
+        </fieldset>
 
         <div className="stats-grid">
           <div className="stat-card">
@@ -569,12 +617,41 @@ export default function ChallengePage({
         </div>
       </section>
 
+      {demoRole === "participant" && (
+        <section className="panel" aria-labelledby="proof-status-heading">
+          <h2 id="proof-status-heading">Proof status</h2>
+          <p className="panel-lede">
+            You are viewing as a participant. Referee actions are hidden.
+            The referee for this demo is labelled {c.refereeName}. Switch
+            the demo view above to Referee only to test that flow.
+          </p>
+          {pendingCheckins.length === 0 ? (
+            <p className="notice">No proof waiting for the referee.</p>
+          ) : (
+            pendingCheckins.map((ci) => (
+              <div key={ci.id} className="pending-item">
+                <div>
+                  <strong className="pending-who">
+                    <Avatar name={nameOf(ci.participantId)} size="sm" />
+                    {nameOf(ci.participantId)} · Day {ci.day}
+                  </strong>
+                  <p className="proof">{ci.proofText}</p>
+                  <p className="proof">{ci.submittedLabel}</p>
+                </div>
+                <span className="pill">Waiting for referee</span>
+              </div>
+            ))
+          )}
+        </section>
+      )}
+
+      {demoRole === "referee" && (
       <section className="panel" id="referee-panel" aria-labelledby="referee-heading">
-        <h2 id="referee-heading">Referee: {c.refereeName}</h2>
+        <h2 id="referee-heading">Referee panel (demo)</h2>
         <p className="panel-lede">
           {upcoming
-            ? "No proof yet. The referee starts checking proof when the challenge begins."
-            : "Only the referee can approve proof. In this demo, you play the referee. Check the proof below."}
+            ? "No proof yet. Proof checking starts when the challenge begins. Demo only: the referee name is just a label, so anyone using this browser can test these buttons."
+            : "Demo only: the referee name above is just a label, with no identity check. Anyone using this browser can test the referee buttons below. In live mode, only the referee wallet gets these controls."}
         </p>
         {pendingCheckins.length === 0 ? (
           <p className="notice">No proof waiting. The referee can relax for now.</p>
@@ -636,6 +713,7 @@ export default function ChallengePage({
           ))
         )}
       </section>
+      )}
 
       {group === "active" && (
         <section className="panel" id="checkin-panel" aria-labelledby="checkin-heading">
@@ -755,7 +833,7 @@ export default function ChallengePage({
           <h2 id="join-heading">Join this challenge</h2>
           <p className="panel-lede">
             Put in {formatXlmExact(stake)} XLM to join. This is a demo, so
-            no real money moves. The referee is {c.refereeName}. By joining,
+            no real money moves. The referee name, {c.refereeName}, is only a demo label. By joining,
             you accept their decisions. Joining closes when the challenge
             starts{startAt ? ` ${timingLine(c).toLowerCase()}, ${formatExact(startAt)}` : ""}. Proof photos
             are only shared with your referee and group, and delete 24
@@ -863,6 +941,12 @@ export default function ChallengePage({
           </div>
         )}
 
+        <p className="hint u-mt-4">
+          Demo controls below move time forward for testing. They are not
+          referee actions. Paying out is not a referee action either: in
+          live mode anyone can trigger payouts after the end, and the
+          contract decides who gets what.
+        </p>
         <div className="sim-controls">
           {upcoming && (
             <button
@@ -967,8 +1051,10 @@ export default function ChallengePage({
         )}
         {!ended && pendingCheckins.length > 0 && (
           <p className="notice">
-            {pendingCheckins.length} proof still waiting. If you move to the
-            next day now, unchecked proof counts as missed. Check it first.
+            {pendingCheckins.length} proof still waiting for the referee.
+            {demoRole === "referee"
+              ? " If you move to the next day now, unchecked proof counts as missed. Check it first."
+              : " Switch the demo view to Referee to test checking it."}
           </p>
         )}
       </section>
