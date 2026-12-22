@@ -140,3 +140,18 @@ approves in writing.
 - [ ] Rate limits and spam controls on any backend endpoints
 - [ ] Incident plan: pause is impossible by design (no upgrade path), so
       the plan is communication, charity transparency and a new contract
+
+## Wallet matrix (22 Dec 2026, testnet)
+
+| Wallet | Device | Network | Works | Source |
+|---|---|---|---|---|
+| Albedo | Mobile and desktop browser | Testnet | Yes, secure window approval | Stellar Wallets Kit module |
+| xBull | Mobile and desktop browser | Testnet | Yes, secure window approval | Stellar Wallets Kit module |
+| Hana | Mobile in-app browser, desktop extension | Testnet when set in wallet | Yes inside Hana browser or extension, no WalletConnect deep link exists | Kit supported wallets page |
+| Freighter (Varial) app | Mobile | Pubnet and testnet | Only when app is set to Testnet, modal preflight warns first | https://github.com/stellar/freighter-mobile/blob/HEAD/docs/walletconnect-rpc-methods.md |
+| LOBSTR app | Mobile | Pubnet by default, testnet when turned on | Only with testnet on in app, mainnet mode rejects testnet proposal with did-not-request toast, founder phone test 22 Dec | Founder screenshot, LOBSTR WalletConnect help articles |
+| Scopuly app | Mobile | WalletConnect stellar namespace | Same testnet preflight as other app rows | WalletConnect explorer registry |
+| Freighter, Hana, LOBSTR signer extensions | Desktop | Testnet when set in extension | Yes when installed, not-installed rows marked | Stellar Wallets Kit modules |
+| WalletConnect QR | Desktop to phone | Testnet | Phone app must be set to Testnet before scanning | SignClient pairing, kit module source |
+
+Pairing proposal matches kit 2.8.0 WalletConnect module: requiredNamespaces stellar, methods stellar_signXDR, chains stellar:testnet, events empty; optional signAndSubmit, signMessage, signAuthEntry. WalletConnect code stays ready for mainnet later by changing the chain config, no mainnet enabled now.

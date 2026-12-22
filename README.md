@@ -235,6 +235,33 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   https://github.com/stellar/freighter-mobile/blob/HEAD/docs/walletconnect-rpc-methods.md
   Founder phone click-through remains the final check.
 
+- [x] Wallet app testnet preflight (22 Dec 19:21 GMT founder phone
+  test): tapping LOBSTR opened the app, which showed "This service
+  did not request a Stellar WalletConnect connection." Diagnosis:
+  our SignClient proposal was correct in shape (requiredNamespaces
+  stellar, methods stellar_signXDR, chains stellar:testnet) except
+  events listed accountsChanged where the kit module sends an empty
+  list; now aligned with kit 2.8.0 module source. The real cause
+  is wallet network mode: Freighter mobile docs list
+  stellar:pubnet and stellar:testnet as supported chains, and
+  Stellar developer docs state Varial Mobile only connects on the
+  network it is set to, so include stellar:testnet and set the app
+  to Testnet. LOBSTR likewise needs testnet turned on in the app;
+  in mainnet mode it rejects a testnet-only proposal with that
+  toast. Fix: tapping a wallet app row now shows a short preflight,
+  set the app to Testnet in Settings then Network, Continue opens
+  the app, Back returns to the list where Albedo and xBull work on
+  testnet with no setup. Waiting view explains the toast. Wallet
+  matrix: mobile Albedo and xBull browser rows work on testnet;
+  Hana works inside its in-app browser; Freighter, LOBSTR and
+  Scopuly apps work only with the app set to Testnet; desktop
+  Freighter, Albedo, xBull, Hana and LOBSTR signer extensions work
+  when installed and set to Testnet; desktop QR needs the phone
+  app set to Testnet before scanning. Sources:
+  https://github.com/stellar/freighter-mobile/blob/HEAD/docs/walletconnect-rpc-methods.md
+  https://developers.stellar.org/docs/build/agentic-payments/x402
+  https://developers.stellar.org/docs/build/guides/freighter/connect-testnet
+
 ### In progress
 - [ ] Founder real-wallet click-through on desktop and mobile
 - [ ] Demo video (script in the submission pack)

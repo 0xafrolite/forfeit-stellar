@@ -15,6 +15,14 @@
 //   Kit modules directly: setWallet(id) then getAddress(). The kit
 //   auth modal is not used.
 // - Wallet apps (Freighter, LOBSTR, Scopuly) connect through
+//   WalletConnect only when the app itself is set to Testnet.
+//   Founder phone test 22 Dec 19:21 GMT: LOBSTR in mainnet mode
+//   rejected our stellar:testnet proposal with "This service did
+//   not request a Stellar WalletConnect connection." Freighter
+//   mobile docs list stellar:pubnet and stellar:testnet, and
+//   Stellar dev docs say Varial Mobile only connects on the
+//   network it is set to. So the modal shows a testnet preflight
+//   before any app deep link fires, instead of a dead tap.
 //   WalletConnect SignClient directly (@walletconnect/sign-client,
 //   official protocol client). Tapping a wallet row creates a
 //   pairing URI and deep links into that app
@@ -204,21 +212,21 @@ export function walletRows(): WalletRow[] {
     if (walletConnectConfigured()) {
       rows.push(
         {
-          id: "wc:freighter", name: "Freighter", sub: "Wallet app",
+          id: "wc:freighter", name: "Freighter", sub: "Wallet app, set it to Testnet first",
           icon: `${ICON}/varial.png`, kind: "app",
           deepLink: (uri) => `freighterwallet://wc?uri=${enc(uri)}`,
           storeUrl:
             "https://play.google.com/store/apps/details?id=org.stellar.freighterwallet",
         },
         {
-          id: "wc:lobstr", name: "LOBSTR", sub: "Wallet app",
+          id: "wc:lobstr", name: "LOBSTR", sub: "Wallet app, set it to Testnet first",
           icon: `${ICON}/lobstr.png`, kind: "app",
           deepLink: (uri) => `lobstr://wc?uri=${enc(uri)}`,
           storeUrl:
             "https://play.google.com/store/apps/details?id=com.lobstr.client",
         },
         {
-          id: "wc:scopuly", name: "Scopuly", sub: "Wallet app",
+          id: "wc:scopuly", name: "Scopuly", sub: "Wallet app, set it to Testnet first",
           icon: `${ICON}/walletconnect.png`, kind: "app",
           deepLink: (uri) => `scopuly://wc?uri=${enc(uri)}`,
           storeUrl:
@@ -519,7 +527,7 @@ async function connectWalletApp(
         stellar: {
           methods: ["stellar_signXDR"],
           chains: ["stellar:testnet"],
-          events: ["accountsChanged"],
+          events: [],
         },
       },
       optionalNamespaces: {

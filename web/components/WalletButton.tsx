@@ -37,6 +37,7 @@ const EXPLORER = "https://stellar.expert/explorer/testnet/account/";
 
 type View =
   | { kind: "list" }
+  | { kind: "preflight"; row: WalletRow }
   | { kind: "waiting"; row: WalletRow; uri: string }
   | { kind: "qr"; row: WalletRow; uri: string; qr: string };
 
@@ -131,6 +132,20 @@ export default function WalletButton() {
   }, [menuOpen]);
 
   async function onRow(row: WalletRow) {
+    if (busyId) return;
+    // Wallet apps only accept a stellar:testnet pairing when the
+    // app itself is set to Testnet. In mainnet mode LOBSTR shows
+    // "did not request a Stellar WalletConnect connection" and
+    // Freighter ignores it, so warn before the deep link fires.
+    if (row.kind === "app") {
+      setError("");
+      setView({ kind: "preflight", row });
+      return;
+    }
+    await startConnect(row);
+  }
+
+  async function startConnect(row: WalletRow) {
     if (busyId) return;
     setBusyId(row.id);
     setError("");
@@ -343,6 +358,44 @@ export default function WalletButton() {
                 </>
               )}
 
+              {view.kind === "preflight" && (
+                <div className="wallet-waiting">
+                  <p className="wallet-waiting-title">
+                    Set {view.row.name} to Testnet first
+                  </p>
+                  <p className="wallet-modal-note">
+                    Forfeit runs on Stellar testnet. Wallet apps
+                    only accept this connection when the app itself
+                    is set to Testnet. In mainnet mode the app will
+                    say this service did not request a Stellar
+                    WalletConnect connection.
+                  </p>
+                  <p className="wallet-modal-note">
+                    Open {view.row.name}, go to Settings, then
+                    Network, choose Testnet, come back here and tap
+                    Continue. Or skip the app and use Albedo or
+                    xBull in this browser, they work on testnet
+                    with no setup.
+                  </p>
+                  <div className="wallet-waiting-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => void startConnect(view.row)}
+                    >
+                      {view.row.name} is on Testnet, continue
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setView({ kind: "list" })}
+                    >
+                      Back to wallets
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {view.kind === "waiting" && (
                 <div className="wallet-waiting">
                   <span className="wallet-spinner" aria-hidden="true" />
@@ -351,7 +404,11 @@ export default function WalletButton() {
                   </p>
                   <p className="wallet-modal-note">
                     Your wallet app should be open. Approve the
-                    connection there, then come back here.
+                    connection there, then come back here. If the
+                    app says this service did not request a Stellar
+                    WalletConnect connection, the app is still on
+                    mainnet: switch it to Testnet in Settings, then
+                    tap Cancel and try again.
                   </p>
                   <div className="wallet-waiting-actions">
                     {view.row.deepLink && (
@@ -403,8 +460,8 @@ export default function WalletButton() {
                     Scan with your wallet app
                   </p>
                   <p className="wallet-modal-note">
-                    Freighter, LOBSTR or Scopuly. Approve in the app
-                    and this page connects.
+                    Set the app to Testnet first, then scan.
+                    Approve in the app and this page connects.
                   </p>
                   <div className="wallet-waiting-actions">
                     <button
