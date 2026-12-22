@@ -79,8 +79,11 @@ a{color:var(--primary);text-underline-offset:3px}
 .wallet-menu-address{margin:0 0 var(--s2);font-size:var(--text-caption);line-height:var(--leading-small);word-break:break-all;color:var(--text-2)}
 .wallet-menu button,.wallet-menu a{display:flex;align-items:center;min-height:var(--tap-small);padding:var(--s2) var(--s3);border:0;border-radius:var(--radius-md);background:transparent;color:var(--text);font:inherit;font-size:var(--text-body);font-weight:var(--weight-medium);text-align:left;text-decoration:none;cursor:pointer}
 .wallet-menu button:hover,.wallet-menu a:hover{background:var(--surface-2)}
-.wallet-modal-backdrop{position:fixed;inset:0;z-index:80;background:rgba(23,23,19,.48);display:flex;align-items:center;justify-content:center;padding:var(--s4)}
-.wallet-modal{background:var(--surface);border-radius:var(--radius-xl);box-shadow:var(--shadow-md);width:min(440px,100%);max-height:min(88vh,760px);overflow-y:auto;padding:var(--s6)}
+/* Portalled to body in WalletButton.tsx. Never render this inside
+   the sticky header: its backdrop-filter traps fixed positioning
+   to the header box and only a strip of the sheet shows. */
+.wallet-modal-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;width:100vw;height:100vh;height:100dvh;z-index:900;background:rgba(23,23,19,.48);display:flex;align-items:center;justify-content:center;padding:var(--s4);overscroll-behavior:contain}
+.wallet-modal{background:var(--surface);border-radius:var(--radius-xl);box-shadow:var(--shadow-md);width:min(440px,100%);max-height:min(88vh,760px);max-height:min(88dvh,760px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:var(--s6)}
 .wallet-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s4)}
 .wallet-modal-head h2{font-size:var(--text-h2);line-height:var(--leading-h2);font-weight:var(--weight-black);margin:0}
 .wallet-modal-note{color:var(--text-2);margin:var(--s2) 0 var(--s5)}
@@ -104,7 +107,7 @@ a{color:var(--primary);text-underline-offset:3px}
 .wallet-copy-link{width:100%;margin-top:var(--s2)}
 @media (max-width:640px){
   .wallet-modal-backdrop{align-items:flex-end;padding:0}
-  .wallet-modal{width:100%;max-height:92vh;border-radius:var(--radius-xl) var(--radius-xl) 0 0;padding:var(--s5) var(--s4) calc(var(--s5) + env(safe-area-inset-bottom))}
+  .wallet-modal{width:100%;max-height:92vh;max-height:92dvh;border-radius:var(--radius-xl) var(--radius-xl) 0 0;padding:var(--s5) var(--s4) calc(var(--s5) + env(safe-area-inset-bottom))}
   .wallet-option{min-height:60px}
 }
 main{max-width:var(--container);margin:0 auto;padding:0 var(--gutter) var(--s16)}
@@ -408,6 +411,25 @@ table.payouts tr.total td{font-weight:var(--weight-black);border-top:2px solid v
   html{scroll-behavior:auto}
   .skeleton,.confetti span{animation:none}
   .btn,.menu-icon span{transition:none}
+}
+
+/* List search and pagination: 10 rows a page, no participant cap */
+.list-controls{display:grid;gap:var(--s3);margin:0 0 var(--s4)}
+.list-search{max-width:420px}
+.list-count{color:var(--text-2);font-size:var(--text-small);line-height:var(--leading-small);font-variant-numeric:tabular-nums}
+.pagination{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.pagination-pages{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--s1)}
+.pagination-page{display:inline-flex;align-items:center;justify-content:center;min-width:var(--tap-small);height:var(--tap-small);padding:0 var(--s2);border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--surface);color:var(--text);font:inherit;font-size:var(--text-small);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;cursor:pointer}
+.pagination-page:hover{border-color:var(--primary);color:var(--primary)}
+.pagination-page-current{background:var(--primary);border-color:var(--primary);color:#fff}
+.pagination-page-current:hover{background:var(--primary-hover);color:#fff}
+.pagination-ellipsis{color:var(--text-2);padding:0 var(--s1)}
+.pagination-step{min-width:96px}
+@media (max-width:640px){
+  .list-search{max-width:none}
+  .pagination{gap:var(--s1)}
+  .pagination-step{min-width:0;flex:1 1 auto;padding:var(--s2) var(--s3)}
+  .pagination-page{min-width:36px;height:var(--tap-small);padding:0 var(--s1)}
 }
 
 /* Proof upload */

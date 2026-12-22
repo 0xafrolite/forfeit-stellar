@@ -18,6 +18,7 @@
 // the one the wallet approved, so nobody can pose as someone else.
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   connectWallet,
   connectWalletConnect,
@@ -41,6 +42,30 @@ export default function WalletButton() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  // The sheet is portalled to document.body. It must never render
+  // inside the sticky header: the header uses backdrop-filter,
+  // which makes it the containing block for fixed descendants, so
+  // a fixed sheet inside it is sized to the 64px header instead of
+  // the screen and only its bottom strip shows. That was the
+  // strip-only bug on phones.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  // While the sheet is open: lock body scroll, close on Escape.
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(ev: KeyboardEvent) {
+      if (ev.key === "Escape") setSheetOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [sheetOpen]);
 
   // Close the account menu on outside tap or Escape.
   useEffect(() => {
@@ -166,9 +191,11 @@ export default function WalletButton() {
           {busy ? "Opening wallet picker..." : "Connect wallet"}
         </button>
       )}
-      {sheetOpen && (
-        <div
-          className="wallet-modal-backdrop"
+      {sheetOpen &&
+        mounted &&
+        createPortal(
+          <div
+            className="wallet-modal-backdrop"
           role="dialog"
           aria-modal="true"
           aria-label="Connect wallet"
@@ -272,9 +299,10 @@ export default function WalletButton() {
               Browser extension wallets only work on a computer. Nothing
               here sends you to a wallet website.
             </p>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body,
+        )}
       {error && (
         <p className="wallet-connect-error" role="alert">
           {error}
