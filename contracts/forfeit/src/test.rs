@@ -81,13 +81,22 @@ impl TestEnv {
             &PERIOD,
             &NUM_PERIODS,
             &REQUIRED,
-            &10,
             &mode,
         )
     }
 
     fn join(&self, id: u64, who: &Address) {
         self.client().join(&id, who);
+    }
+
+    fn claim(&self, id: u64, who: &Address) -> i128 {
+        self.client().claim(&id, who)
+    }
+
+    fn claim_all(&self, id: u64, who: &[Address]) {
+        for addr in who {
+            self.claim(id, addr);
+        }
     }
 
     fn proof(&self, n: u8) -> BytesN<32> {
@@ -137,7 +146,7 @@ fn create_join_pot_and_balances() {
     assert_eq!(ch.participant_count, 4);
     assert_eq!(ch.end_time, END);
     assert_eq!(ch.status, Status::Open);
-    assert_eq!(t.client().get_participants(&id).len(), 4);
+    assert_eq!(t.client().get_participant_count(&id), 4);
     for p in &players {
         assert_eq!(t.balance(p), 80);
         let part = t.client().get_participant(&id, p).unwrap();
@@ -185,30 +194,27 @@ fn invalid_create_params_rejected() {
     for bad_stake in [0i128, -5] {
         assert_rejected(t.client().try_create_challenge(
             &t.creator, &t.referee, &title, &bad_stake, &START, &PERIOD,
-            &NUM_PERIODS, &REQUIRED, &10, &SettlementMode::Split,
+            &NUM_PERIODS, &REQUIRED, &SettlementMode::Split,
         ));
     }
     // required > num_periods
     assert_rejected(t.client().try_create_challenge(
         &t.creator, &t.referee, &title, &STAKE, &START, &PERIOD, &NUM_PERIODS,
-        &(NUM_PERIODS + 1), &10, &SettlementMode::Split,
+        &(NUM_PERIODS + 1), &SettlementMode::Split,
     ));
-    // required == 0, max_participants < 2, start in the past, period 0
+    // required == 0, start in the past, period 0. There is no
+    // participant cap parameter to reject any more.
     assert_rejected(t.client().try_create_challenge(
         &t.creator, &t.referee, &title, &STAKE, &START, &PERIOD, &NUM_PERIODS,
-        &0, &10, &SettlementMode::Split,
-    ));
-    assert_rejected(t.client().try_create_challenge(
-        &t.creator, &t.referee, &title, &STAKE, &START, &PERIOD, &NUM_PERIODS,
-        &REQUIRED, &1, &SettlementMode::Split,
+        &0, &SettlementMode::Split,
     ));
     assert_rejected(t.client().try_create_challenge(
         &t.creator, &t.referee, &title, &STAKE, &NOW, &PERIOD, &NUM_PERIODS,
-        &REQUIRED, &10, &SettlementMode::Split,
+        &REQUIRED, &SettlementMode::Split,
     ));
     assert_rejected(t.client().try_create_challenge(
         &t.creator, &t.referee, &title, &STAKE, &START, &0, &NUM_PERIODS,
-        &REQUIRED, &10, &SettlementMode::Split,
+        &REQUIRED, &SettlementMode::Split,
     ));
     assert_eq!(t.client().challenge_count(), 0);
 }
@@ -347,7 +353,8 @@ fn mark_failed_rules() {
     assert!(t.client().get_participant(&id, &q).unwrap().failed);
 }
 
-// 7. settle Split: 4 x 20 = 80 pot, 1 fails, 3 finishers get 26, dust 2
+// 7. settle Split: 4 x 20 = 80 pot, 1 fails, 3 finishers claim 26
+// each, dust 2 to charity in the settle transaction itself.
 #[test]
 fn settle_split_mode_with_dust_to_charity() {
     let t = TestEnv::new();
@@ -357,20 +364,38 @@ fn settle_split_mode_with_dust_to_charity() {
         t.join(id, p);
     }
     t.confirm_checkins(id, &players[..3], REQUIRED);
+    // Running counters before settle: 3 guaranteed finishers.
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.finisher_count, 3);
+    assert_eq!(ch.failed_count, 0);
     t.set_time(END);
     t.client().mark_failed(&id, &players[3]);
+    assert_eq!(t.client().get_challenge(&id).failed_count, 1);
     t.client().settle(&id);
 
+    // Settle paid only the charity dust; finishers pull their share.
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.status, Status::Settled);
+    assert_eq!(ch.claim_amount, 26);
+    assert_eq!(ch.charity_amount, 2);
+    assert!(ch.charity_paid);
+    assert_eq!(t.balance(&t.charity), 2); // 80 - 3*26 dust
+    assert_eq!(t.balance(&t.contract_id), 78);
     for p in &players[..3] {
+        assert_eq!(t.balance(p), 80);
+        assert_eq!(t.client().get_claimable(&id, p), 26);
+        assert_eq!(t.claim(id, p), 26);
         assert_eq!(t.balance(p), 80 + 26);
     }
     assert_eq!(t.balance(&players[3]), 80);
-    assert_eq!(t.balance(&t.charity), 2); // 80 - 3*26 dust
     assert_eq!(t.balance(&t.contract_id), 0);
-    assert_eq!(t.client().get_challenge(&id).status, Status::Settled);
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.claimed_count, 3);
+    assert_eq!(ch.total_claimed + ch.charity_amount, ch.pot);
 }
 
-// 8. settle Charity: finishers get stake back, forfeit to charity
+// 8. settle Charity: finishers claim stake back, forfeit to charity
+// in the settle transaction itself.
 #[test]
 fn settle_charity_mode() {
     let t = TestEnv::new();
@@ -383,11 +408,16 @@ fn settle_charity_mode() {
     t.set_time(END);
     t.client().settle(&id);
 
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.claim_amount, STAKE);
+    assert_eq!(ch.charity_amount, 20);
+    assert_eq!(t.balance(&t.charity), 20);
+    assert_eq!(t.balance(&t.contract_id), 60);
+    t.claim_all(id, &players[..3]);
     for p in &players[..3] {
         assert_eq!(t.balance(p), 100);
     }
     assert_eq!(t.balance(&players[3]), 80);
-    assert_eq!(t.balance(&t.charity), 20);
     assert_eq!(t.balance(&t.contract_id), 0);
 }
 
@@ -404,7 +434,13 @@ fn settle_no_finishers_all_to_charity() {
     t.client().settle(&id);
     for p in &players {
         assert_eq!(t.balance(p), 80);
+        // Nobody finished, so nobody has anything to claim.
+        assert_rejected(t.client().try_claim(&id, p));
     }
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.finisher_count, 0);
+    assert_eq!(ch.claim_amount, 0);
+    assert_eq!(ch.charity_amount, 80);
     assert_eq!(t.balance(&t.charity), 80);
     assert_eq!(t.balance(&t.contract_id), 0);
 }
@@ -425,20 +461,27 @@ fn settle_timing_and_idempotency() {
 
     t.set_time(END);
     t.client().settle(&id);
-    // Both finished: pot 40 split 20/20, back to 100 each.
+    // Both finished: pot 40 split 20/20 claimable, nothing paid yet.
     for p in &players {
-        assert_eq!(t.balance(p), 100);
+        assert_eq!(t.balance(p), 80);
     }
-    // Second settle: succeeds, pays nothing again.
+    assert_eq!(t.balance(&t.contract_id), 40);
+    // Second settle: succeeds, pays nothing again, claims still work.
     t.client().settle(&id);
     for p in &players {
+        assert_eq!(t.balance(p), 80);
+    }
+    t.claim_all(id, &players);
+    for p in &players {
         assert_eq!(t.balance(p), 100);
     }
+    // A third settle after claims also pays nothing.
+    t.client().settle(&id);
     assert_eq!(t.balance(&t.contract_id), 0);
     assert_eq!(t.balance(&t.charity), 0);
 }
 
-// 11a. cancel before start refunds everyone; idempotent
+// 11a. cancel before start: refunds are pull claims; idempotent
 #[test]
 fn cancel_before_start_refunds_all() {
     let t = TestEnv::new();
@@ -450,16 +493,29 @@ fn cancel_before_start_refunds_all() {
     assert_eq!(t.balance(&t.contract_id), 60);
 
     t.client().cancel(&id);
+    // Cancel paid nobody; each participant claims their stake back.
     for p in &players {
+        assert_eq!(t.balance(p), 80);
+        assert_eq!(t.client().get_claimable(&id, p), STAKE);
+    }
+    assert_eq!(t.balance(&t.contract_id), 60);
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.status, Status::Cancelled);
+    assert_eq!(ch.pot, 60);
+    assert_eq!(ch.claim_amount, STAKE);
+    assert_eq!(ch.charity_amount, 0);
+
+    // Idempotent cancel does not disturb pending refund claims.
+    t.client().cancel(&id);
+    for p in &players {
+        assert_eq!(t.claim(id, p), STAKE);
         assert_eq!(t.balance(p), 100);
     }
     assert_eq!(t.balance(&t.contract_id), 0);
     let ch = t.client().get_challenge(&id);
-    assert_eq!(ch.status, Status::Cancelled);
-    assert_eq!(ch.pot, 0);
+    assert_eq!(ch.claimed_count, 3);
+    assert_eq!(ch.total_claimed, ch.pot);
 
-    // Idempotent, and no joining a cancelled challenge.
-    t.client().cancel(&id);
     let late = t.funded(100);
     assert_rejected(t.client().try_join(&id, &late));
     assert_rejected(t.client().try_settle(&id));
@@ -487,29 +543,32 @@ fn referee_cannot_join_creator_can() {
     assert_rejected(t.client().try_join(&id, &t.referee));
     t.join(id, &t.creator);
     assert_eq!(t.client().get_challenge(&id).participant_count, 1);
+    // The creator can also finish and claim like any participant.
+    let other = t.funded(100);
+    t.join(id, &other);
+    t.confirm_checkins(id, std::slice::from_ref(&t.creator), REQUIRED);
+    t.set_time(END);
+    t.client().settle(&id);
+    assert_eq!(t.claim(id, &t.creator), 2 * STAKE);
+    assert_eq!(t.balance(&t.creator), 100 - STAKE + 2 * STAKE);
+    assert_rejected(t.client().try_claim(&id, &other));
+    assert_eq!(t.balance(&t.contract_id), 0);
 }
 
-// Extra: capacity limit
+// Extra: there is no participant cap. 75 joins is past the old
+// 50-participant cap; the 220-participant simulation below covers
+// settle and claims at scale.
 #[test]
-fn challenge_full_rejected() {
+fn no_participant_cap() {
     let t = TestEnv::new();
-    let id = t.client().create_challenge(
-        &t.creator,
-        &t.referee,
-        &String::from_str(&t.env, "tiny"),
-        &STAKE,
-        &START,
-        &PERIOD,
-        &NUM_PERIODS,
-        &REQUIRED,
-        &2,
-        &SettlementMode::Split,
-    );
-    t.join(id, &t.funded(100));
-    t.join(id, &t.funded(100));
-    let third = t.funded(100);
-    assert_rejected(t.client().try_join(&id, &third));
-    assert_eq!(t.balance(&third), 100);
+    let id = t.create(SettlementMode::Split);
+    for _ in 0..75 {
+        t.join(id, &t.funded(100));
+    }
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.participant_count, 75);
+    assert_eq!(ch.pot, 75 * STAKE);
+    assert_eq!(t.client().get_participant_count(&id), 75);
 }
 
 // 13. charity pool is owner policy: creator, referee and participant
@@ -582,14 +641,16 @@ fn settlement_pays_project_charity_wallet() {
     t.set_time(END);
     t.client().settle(&id);
 
+    // Forfeit went to the project charity wallet current at settle
+    // time, not the old one and not to any address a creator,
+    // participant or referee picked. Finishers then claim.
+    assert_eq!(t.balance(&new_charity), 20);
+    assert_eq!(t.balance(&t.charity), 0);
+    t.claim_all(id, &players[..3]);
     for p in &players[..3] {
         assert_eq!(t.balance(p), 100);
     }
     assert_eq!(t.balance(&players[3]), 80);
-    // Forfeit went to the project charity wallet, not the old one and
-    // not to any address a creator, participant or referee picked.
-    assert_eq!(t.balance(&new_charity), 20);
-    assert_eq!(t.balance(&t.charity), 0);
     assert_eq!(t.balance(&t.contract_id), 0);
 }
 
@@ -605,7 +666,6 @@ fn create_custom(
     period: u64,
     num_periods: u32,
     required: u32,
-    max_participants: u32,
     mode: SettlementMode,
 ) -> u64 {
     t.client().create_challenge(
@@ -617,7 +677,6 @@ fn create_custom(
         &period,
         &num_periods,
         &required,
-        &max_participants,
         &mode,
     )
 }
@@ -661,7 +720,6 @@ fn asset_fixed_at_deploy_fake_token_cannot_credit_pot() {
         &PERIOD,
         &NUM_PERIODS,
         &REQUIRED,
-        &10,
         &SettlementMode::Split,
     );
     let p = Address::generate(&t.env);
@@ -698,6 +756,7 @@ fn settle_waits_for_pending_review_grace() {
     assert_eq!(t.client().get_challenge(&id).pending_checkins, 0);
     t.set_time(END + 10);
     t.client().settle(&id);
+    t.claim_all(id, &[p.clone(), q.clone()]);
     assert_eq!(t.balance(&p), 100);
     assert_eq!(t.balance(&q), 100);
     assert_eq!(t.balance(&t.contract_id), 0);
@@ -721,6 +780,11 @@ fn settle_waits_for_pending_review_grace() {
     assert_rejected(t.client().try_mark_failed(&id, &q));
     t.set_time(END + REVIEW_GRACE_SECS);
     t.client().settle(&id);
+    // q's unreviewed proof never set the finisher flag.
+    assert_eq!(t.client().get_challenge(&id).finisher_count, 1);
+    assert!(!t.client().get_participant(&id, &q).unwrap().finisher);
+    assert_rejected(t.client().try_claim(&id, &q));
+    assert_eq!(t.claim(id, &p), 40);
     assert_eq!(t.balance(&p), 80 + 40);
     assert_eq!(t.balance(&q), 80);
     assert_eq!(t.balance(&t.charity), 0);
@@ -755,7 +819,11 @@ fn mark_failed_counts_pending_checkins() {
 
     // Referee confirms q's proof: q is a finisher and cannot be failed.
     t.client().confirm_checkin(&id, &q, &0);
+    assert!(!t.client().get_participant(&id, &q).unwrap().finisher);
     t.client().confirm_checkin(&id, &q, &1);
+    assert!(t.client().get_participant(&id, &q).unwrap().finisher);
+    assert_eq!(t.client().get_challenge(&id).finisher_count, 1);
+    assert_eq!(t.client().get_challenge(&id).failed_count, 1);
     assert_rejected(t.client().try_mark_failed(&id, &q));
 }
 
@@ -774,17 +842,20 @@ fn leave_before_start_refunds_and_rejoin() {
     let ch = t.client().get_challenge(&id);
     assert_eq!(ch.pot, 2 * STAKE);
     assert_eq!(ch.participant_count, 2);
-    assert_eq!(t.client().get_participants(&id).len(), 2);
+    assert_eq!(t.client().get_participant_count(&id), 2);
     assert!(t.client().get_participant(&id, &players[0]).is_none());
     // Leaving twice, and leaving as a non-participant, are rejected.
     assert_rejected(t.client().try_leave(&id, &players[0]));
     assert_rejected(t.client().try_leave(&id, &t.funded(100)));
 
-    // Rejoin, then leave for good; cancel refunds only who remains.
+    // Rejoin, then leave for good; cancel refund claims are only for
+    // who remains. The leaver already had their stake back.
     t.join(id, &players[0]);
     assert_eq!(t.client().get_challenge(&id).pot, 3 * STAKE);
     t.client().leave(&id, &players[0]);
     t.client().cancel(&id);
+    assert_rejected(t.client().try_claim(&id, &players[0]));
+    t.claim_all(id, &players[1..]);
     for p in &players {
         assert_eq!(t.balance(p), 100);
     }
@@ -799,56 +870,54 @@ fn leave_before_start_refunds_and_rejoin() {
     assert_eq!(t.balance(&t.contract_id), STAKE);
 }
 
-// 19. Parameter bounds: capacity, periods, duration, start horizon,
-// title length, stake overflow, and unreviewable referees.
+// 19. Parameter bounds: periods, duration, start horizon, title
+// length and unreviewable referees. There is no participant cap and
+// no stake-times-cap overflow check at create time; join checks the
+// pot with checked arithmetic instead (see join_pot_overflow).
 #[test]
 fn create_parameter_bounds() {
     let t = TestEnv::new();
     let title = String::from_str(&t.env, "x");
     let long_title = String::from_str(&t.env, &"x".repeat((MAX_TITLE_LEN + 1) as usize));
     let empty_title = String::from_str(&t.env, "");
-    let cases: std::vec::Vec<(Address, Address, String, i128, u64, u64, u32, u32, u32)> =
+    let cases: std::vec::Vec<(Address, Address, String, i128, u64, u64, u32, u32)> =
         std::vec![
-            // max_participants above the settleable cap
-            (t.creator.clone(), t.referee.clone(), title.clone(), STAKE, START, PERIOD, NUM_PERIODS, REQUIRED, MAX_PARTICIPANTS + 1),
             // num_periods above cap
-            (t.creator.clone(), t.referee.clone(), title.clone(), STAKE, START, PERIOD, MAX_NUM_PERIODS + 1, 1, 10),
+            (t.creator.clone(), t.referee.clone(), title.clone(), STAKE, START, PERIOD, MAX_NUM_PERIODS + 1, 1),
             // duration above cap
-            (t.creator.clone(), t.referee.clone(), title.clone(), STAKE, START, MAX_DURATION_SECS + 1, 1, 1, 10),
+            (t.creator.clone(), t.referee.clone(), title.clone(), STAKE, START, MAX_DURATION_SECS + 1, 1, 1),
             // start too far in the future
-            (t.creator.clone(), t.referee.clone(), title.clone(), STAKE, NOW + MAX_START_DELAY_SECS + 1, PERIOD, NUM_PERIODS, REQUIRED, 10),
+            (t.creator.clone(), t.referee.clone(), title.clone(), STAKE, NOW + MAX_START_DELAY_SECS + 1, PERIOD, NUM_PERIODS, REQUIRED),
             // title too long, and empty title
-            (t.creator.clone(), t.referee.clone(), long_title, STAKE, START, PERIOD, NUM_PERIODS, REQUIRED, 10),
-            (t.creator.clone(), t.referee.clone(), empty_title, STAKE, START, PERIOD, NUM_PERIODS, REQUIRED, 10),
-            // stake * max_participants would overflow i128
-            (t.creator.clone(), t.referee.clone(), title.clone(), i128::MAX / 2, START, PERIOD, NUM_PERIODS, REQUIRED, 10),
+            (t.creator.clone(), t.referee.clone(), long_title, STAKE, START, PERIOD, NUM_PERIODS, REQUIRED),
+            (t.creator.clone(), t.referee.clone(), empty_title, STAKE, START, PERIOD, NUM_PERIODS, REQUIRED),
             // referee that can never authorise a review
-            (t.creator.clone(), t.asset_id.clone(), title.clone(), STAKE, START, PERIOD, NUM_PERIODS, REQUIRED, 10),
-            (t.creator.clone(), t.contract_id.clone(), title.clone(), STAKE, START, PERIOD, NUM_PERIODS, REQUIRED, 10),
+            (t.creator.clone(), t.asset_id.clone(), title.clone(), STAKE, START, PERIOD, NUM_PERIODS, REQUIRED),
+            (t.creator.clone(), t.contract_id.clone(), title.clone(), STAKE, START, PERIOD, NUM_PERIODS, REQUIRED),
             // creator that can never cancel or join
-            (t.asset_id.clone(), t.referee.clone(), title.clone(), STAKE, START, PERIOD, NUM_PERIODS, REQUIRED, 10),
+            (t.asset_id.clone(), t.referee.clone(), title.clone(), STAKE, START, PERIOD, NUM_PERIODS, REQUIRED),
         ];
-    for (creator, referee, title, stake, start, period, num, required, max) in &cases {
+    for (creator, referee, title, stake, start, period, num, required) in &cases {
         assert_rejected(t.client().try_create_challenge(
-            creator, referee, title, stake, start, period, num, required, max,
+            creator, referee, title, stake, start, period, num, required,
             &SettlementMode::Split,
         ));
     }
     assert_eq!(t.client().challenge_count(), 0);
 
     // Boundary values are accepted: latest start, most periods within
-    // the duration cap, largest capacity, longest title.
+    // the duration cap, longest title, and a huge stake (the pot is
+    // only bounded by checked addition at join time).
     let boundary_title = String::from_str(&t.env, &"x".repeat(MAX_TITLE_LEN as usize));
     let id = t.client().create_challenge(
         &t.creator,
         &t.referee,
         &boundary_title,
-        &STAKE,
+        &(i128::MAX / 2),
         &(NOW + MAX_START_DELAY_SECS),
         &20_000,
         &MAX_NUM_PERIODS,
         &MAX_NUM_PERIODS,
-        &MAX_PARTICIPANTS,
         &SettlementMode::Split,
     );
     assert_eq!(id, 1);
@@ -869,7 +938,7 @@ fn auth_matrix_impersonation_rejected() {
             fn_name: "create_challenge",
             args: (
                 t.creator.clone(), t.referee.clone(), title.clone(), STAKE, START, PERIOD,
-                NUM_PERIODS, REQUIRED, 10u32, SettlementMode::Split,
+                NUM_PERIODS, REQUIRED, SettlementMode::Split,
             )
                 .into_val(&t.env),
             sub_invokes: &[],
@@ -877,7 +946,7 @@ fn auth_matrix_impersonation_rejected() {
     }]);
     assert_rejected(t.client().try_create_challenge(
         &t.creator, &t.referee, &title, &STAKE, &START, &PERIOD, &NUM_PERIODS, &REQUIRED,
-        &10, &SettlementMode::Split,
+        &SettlementMode::Split,
     ));
     t.env.mock_all_auths();
     let id = t.create(SettlementMode::Split);
@@ -938,11 +1007,30 @@ fn auth_matrix_impersonation_rejected() {
     }
     t.env.mock_all_auths();
     assert_eq!(t.client().get_challenge(&id2).pot, STAKE);
+
+    // Attacker cannot claim p's refund after cancel either; only p's
+    // own authorization can pull it, and it pays p, never the caller.
+    t.client().cancel(&id2);
+    t.env.mock_auths(&[MockAuth {
+        address: &attacker,
+        invoke: &MockAuthInvoke {
+            contract: &t.contract_id,
+            fn_name: "claim",
+            args: (id2, p.clone()).into_val(&t.env),
+            sub_invokes: &[],
+        },
+    }]);
+    assert_rejected(t.client().try_claim(&id2, &p));
+    t.env.mock_all_auths();
+    let before = t.balance(&p);
+    assert_eq!(t.claim(id2, &p), STAKE);
+    assert_eq!(t.balance(&p), before + STAKE);
 }
 
 // 21. Settled and cancelled challenges are terminal for every
-// mutating call, and charity rotation cannot target the contract or
-// the asset contract.
+// mutating call except claim() (the pull payment that empties them)
+// and the idempotent settle or cancel repeat. Charity rotation
+// cannot target the contract or the asset contract.
 #[test]
 fn settled_and_cancelled_are_terminal() {
     let t = TestEnv::new();
@@ -963,6 +1051,9 @@ fn settled_and_cancelled_are_terminal() {
     assert_rejected(t.client().try_mark_failed(&id, &q));
     assert_rejected(t.client().try_cancel(&id));
     assert_rejected(t.client().try_leave(&id, &p));
+    // Nobody finished, so claims pay nobody.
+    assert_rejected(t.client().try_claim(&id, &p));
+    assert_rejected(t.client().try_claim(&id, &q));
     t.client().settle(&id);
     assert_eq!(
         (t.balance(&p), t.balance(&q), t.balance(&t.charity)),
@@ -980,6 +1071,9 @@ fn settled_and_cancelled_are_terminal() {
     assert_rejected(t.client().try_settle(&id2));
     assert_rejected(t.client().try_leave(&id2, &r));
     t.client().cancel(&id2);
+    assert_eq!(t.balance(&r), 80);
+    assert_eq!(t.claim(id2, &r), STAKE);
+    assert_rejected(t.client().try_claim(&id2, &r));
     assert_eq!(t.balance(&r), 100);
 
     // Charity wallet cannot be this contract or the asset contract.
@@ -995,7 +1089,7 @@ fn settled_and_cancelled_are_terminal() {
 fn cross_challenge_isolation_and_donation() {
     let t = TestEnv::new();
     let a = t.create(SettlementMode::Split);
-    let b = create_custom(&t, 30, START, PERIOD, NUM_PERIODS, REQUIRED, 10, SettlementMode::Charity);
+    let b = create_custom(&t, 30, START, PERIOD, NUM_PERIODS, REQUIRED, SettlementMode::Charity);
     let a_players: std::vec::Vec<Address> = (0..2).map(|_| t.funded(100)).collect();
     let b_players: std::vec::Vec<Address> = (0..2).map(|_| t.funded(100)).collect();
     for p in &a_players {
@@ -1011,6 +1105,8 @@ fn cross_challenge_isolation_and_donation() {
     t.confirm_checkins(a, &a_players, REQUIRED);
     t.set_time(END);
     t.client().settle(&a);
+    // Claims on challenge A cannot touch challenge B's pot.
+    t.claim_all(a, &a_players);
     for p in &a_players {
         assert_eq!(t.balance(p), 100);
     }
@@ -1021,6 +1117,7 @@ fn cross_challenge_isolation_and_donation() {
     t.client().settle(&b);
     for p in &b_players {
         assert_eq!(t.balance(p), 70);
+        assert_rejected(t.client().try_claim(&b, p));
     }
     assert_eq!(t.balance(&t.charity), 60);
     // Only the uncredited donation remains, by design.
@@ -1039,7 +1136,6 @@ fn ttl_covers_max_challenge_life() {
         MAX_DURATION_SECS,
         1,
         1,
-        10,
         SettlementMode::Split,
     );
     let p = t.funded(100);
@@ -1060,7 +1156,7 @@ fn ttl_covers_max_challenge_life() {
             t.env
                 .storage()
                 .persistent()
-                .get_ttl(&DataKey::Participants(id))
+                .get_ttl(&DataKey::ParticipantIndex(id, 0))
                 >= expected_min
         );
         assert!(
@@ -1098,6 +1194,7 @@ fn zero_and_single_participant_endings() {
         t.confirm_checkins(id, std::slice::from_ref(&p), REQUIRED);
         t.set_time(END);
         t.client().settle(&id);
+        assert_eq!(t.claim(id, &p), STAKE);
         assert_eq!(t.balance(&p), 100);
         assert_eq!(t.balance(&t.contract_id), 0);
     }
@@ -1108,14 +1205,16 @@ fn zero_and_single_participant_endings() {
     t.join(id, &p);
     t.set_time(END);
     t.client().settle(&id);
+    assert_rejected(t.client().try_claim(&id, &p));
     assert_eq!(t.balance(&p), 80);
     assert_eq!(t.balance(&t.charity), charity_before + STAKE);
     assert_eq!(t.balance(&t.contract_id), 0);
 }
 
 // 25. Property-style settlement conservation: for every combination of
-// mode, participant count, finisher count and stake, payouts plus
-// charity equal the pot exactly and the contract empties.
+// mode, participant count, finisher count and stake, claim payouts
+// plus the charity amount paid at settle equal the pot exactly and
+// the contract empties.
 #[test]
 fn settlement_conservation_property() {
     let t = TestEnv::new();
@@ -1124,7 +1223,7 @@ fn settlement_conservation_property() {
             for finishers in 0..=n {
                 for stake in [1i128, 7] {
                     t.set_time(NOW);
-                    let id = create_custom(&t, stake, START, PERIOD, 1, 1, 10, mode);
+                    let id = create_custom(&t, stake, START, PERIOD, 1, 1, mode);
                     let players: std::vec::Vec<Address> =
                         (0..n).map(|_| t.funded(stake)).collect();
                     for p in &players {
@@ -1160,16 +1259,273 @@ fn settlement_conservation_property() {
                         pot,
                         "conservation: mode {mode:?} n {n} finishers {finishers} stake {stake}"
                     );
+                    let ch = t.client().get_challenge(&id);
+                    assert_eq!(ch.finisher_count, finishers);
+                    assert_eq!(ch.claim_amount, per_finisher);
+                    assert_eq!(ch.charity_amount, to_charity);
+                    assert!(ch.charity_paid);
+                    // Charity was paid by settle itself; finishers
+                    // still hold nothing until they claim.
+                    assert_eq!(t.balance(&t.charity), charity_before + to_charity);
+                    assert_eq!(
+                        t.balance(&t.contract_id),
+                        per_finisher * finishers as i128
+                    );
                     for p in &players[..finishers as usize] {
+                        assert_eq!(t.claim(id, p), per_finisher);
                         assert_eq!(t.balance(p), per_finisher);
+                        assert_rejected(t.client().try_claim(&id, p));
                     }
                     for p in &players[finishers as usize..] {
+                        assert_rejected(t.client().try_claim(&id, p));
                         assert_eq!(t.balance(p), 0);
                     }
-                    assert_eq!(t.balance(&t.charity), charity_before + to_charity);
+                    let ch = t.client().get_challenge(&id);
+                    assert_eq!(ch.total_claimed + ch.charity_amount, pot);
                     assert_eq!(t.balance(&t.contract_id), 0);
                 }
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Pull payments and unbounded participants
+// ---------------------------------------------------------------------------
+
+// 26. claim() rules: not ready while Open, exact amount after settle,
+// double claim and non-finisher and non-participant rejected, refund
+// claim after cancel.
+#[test]
+fn claim_rules() {
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Split);
+    let p = t.funded(100);
+    let q = t.funded(100);
+    let outsider = t.funded(100);
+    t.join(id, &p);
+    t.join(id, &q);
+
+    // Before start and during the challenge: ClaimNotReady.
+    assert_rejected(t.client().try_claim(&id, &p));
+    assert_eq!(t.client().get_claimable(&id, &p), 0);
+    t.confirm_checkins(id, std::slice::from_ref(&p), REQUIRED);
+    assert_rejected(t.client().try_claim(&id, &p));
+
+    t.set_time(END);
+    // Ended but not settled yet: still not ready.
+    assert_rejected(t.client().try_claim(&id, &p));
+    t.client().settle(&id);
+
+    // Non-participant and non-finisher: rejected, nothing moves.
+    assert_rejected(t.client().try_claim(&id, &outsider));
+    assert_rejected(t.client().try_claim(&id, &q));
+    assert_eq!(t.client().get_claimable(&id, &q), 0);
+    assert_eq!(t.balance(&q), 80);
+
+    // Finisher claims the whole pot exactly once.
+    assert_eq!(t.client().get_claimable(&id, &p), 40);
+    assert_eq!(t.claim(id, &p), 40);
+    assert!(t.client().get_participant(&id, &p).unwrap().claimed);
+    assert_eq!(t.client().get_claimable(&id, &p), 0);
+    assert_rejected(t.client().try_claim(&id, &p));
+    assert_eq!(t.balance(&p), 120);
+    assert_eq!(t.balance(&t.contract_id), 0);
+
+    // Cancel path: refund claim exact, double claim rejected.
+    t.set_time(NOW);
+    let id2 = t.create(SettlementMode::Charity);
+    let r = t.funded(100);
+    t.join(id2, &r);
+    assert_rejected(t.client().try_claim(&id2, &r));
+    t.client().cancel(&id2);
+    assert_eq!(t.claim(id2, &r), STAKE);
+    assert_rejected(t.client().try_claim(&id2, &r));
+    assert_eq!(t.balance(&r), 100);
+    assert_eq!(t.balance(&t.contract_id), 0);
+}
+
+// 27. The finisher flag and counter move exactly once, on the confirm
+// that reaches required_checkins. Extra confirms do not recount.
+#[test]
+fn finisher_counted_once() {
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Split);
+    let p = t.funded(100);
+    let q = t.funded(100);
+    t.join(id, &p);
+    t.join(id, &q);
+    // p confirms all 3 periods; required is 2.
+    t.confirm_checkins(id, std::slice::from_ref(&p), NUM_PERIODS);
+    let part = t.client().get_participant(&id, &p).unwrap();
+    assert_eq!(part.confirmed_checkins, 3);
+    assert!(part.finisher);
+    assert_eq!(t.client().get_challenge(&id).finisher_count, 1);
+    t.set_time(END);
+    t.client().settle(&id);
+    assert_eq!(t.client().get_challenge(&id).finisher_count, 1);
+    assert_eq!(t.claim(id, &p), 40);
+    assert_eq!(t.balance(&t.contract_id), 0);
+}
+
+// 28. Pagination reads are bounded and swap-remove on leave keeps the
+// enumeration and stored indices exact. Rejoin after leave works.
+#[test]
+fn pagination_and_leave_swap_remove() {
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Split);
+    let players: std::vec::Vec<Address> = (0..5).map(|_| t.funded(100)).collect();
+    for p in &players {
+        t.join(id, p);
+    }
+    let page = |start: u32, limit: u32| t.client().get_participants_page(&id, &start, &limit);
+    assert_eq!(page(0, 100).len(), 5);
+    assert_eq!(page(0, 2).get(0).unwrap(), players[0]);
+    assert_eq!(page(0, 2).get(1).unwrap(), players[1]);
+    assert_eq!(page(2, 2).get(0).unwrap(), players[2]);
+    assert_eq!(page(4, 2).len(), 1);
+    assert_eq!(page(5, 2).len(), 0);
+    assert_eq!(page(100, 2).len(), 0);
+    assert_eq!(page(0, 0).len(), 0);
+    assert_eq!(t.client().get_participant_count(&id), 5);
+    // Unknown challenge: typed rejection, not an empty page.
+    assert_rejected(t.client().try_get_participants_page(&999, &0, &10));
+    assert_rejected(t.client().try_get_participant_count(&999));
+
+    // Leave the participant at index 1: the last participant (index 4)
+    // moves into slot 1 and their stored index follows.
+    t.client().leave(&id, &players[1]);
+    assert_eq!(t.client().get_participant_count(&id), 4);
+    let after = page(0, 100);
+    assert_eq!(after.get(0).unwrap(), players[0]);
+    assert_eq!(after.get(1).unwrap(), players[4]);
+    assert_eq!(after.get(2).unwrap(), players[2]);
+    assert_eq!(after.get(3).unwrap(), players[3]);
+    assert_eq!(t.client().get_participant(&id, &players[4]).unwrap().index, 1);
+    assert_eq!(t.client().get_participant(&id, &players[2]).unwrap().index, 2);
+    assert!(t.client().get_participant(&id, &players[1]).is_none());
+
+    // Leave the moved participant, then the new last participant.
+    t.client().leave(&id, &players[4]);
+    let after = page(0, 100);
+    assert_eq!(after.len(), 3);
+    assert_eq!(after.get(1).unwrap(), players[3]);
+    assert_eq!(t.client().get_participant(&id, &players[3]).unwrap().index, 1);
+    t.client().leave(&id, &players[2]);
+    let after = page(0, 100);
+    assert_eq!(after.len(), 2);
+    assert_eq!(after.get(0).unwrap(), players[0]);
+    assert_eq!(after.get(1).unwrap(), players[3]);
+
+    // Rejoin after leave appends at the end with a fresh index.
+    t.join(id, &players[1]);
+    let after = page(0, 100);
+    assert_eq!(after.len(), 3);
+    assert_eq!(after.get(2).unwrap(), players[1]);
+    assert_eq!(t.client().get_participant(&id, &players[1]).unwrap().index, 2);
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.participant_count, 3);
+    assert_eq!(ch.pot, 3 * STAKE);
+
+    // Cancel, then every remaining participant claims a refund; the
+    // two who left already have their stake and cannot claim.
+    t.client().cancel(&id);
+    assert_rejected(t.client().try_claim(&id, &players[4]));
+    assert_rejected(t.client().try_claim(&id, &players[2]));
+    for p in [&players[0], &players[3], &players[1]] {
+        assert_eq!(t.claim(id, p), STAKE);
+    }
+    for p in &players {
+        assert_eq!(t.balance(p), 100);
+    }
+    assert_eq!(t.balance(&t.contract_id), 0);
+}
+
+// 29. With no participant cap, the pot bound is checked addition at
+// join: the join that would overflow i128 is rejected and moves
+// nothing.
+#[test]
+fn join_pot_overflow_rejected() {
+    let t = TestEnv::new();
+    let stake = i128::MAX / 2 + 1;
+    let id = create_custom(&t, stake, START, PERIOD, NUM_PERIODS, REQUIRED, SettlementMode::Split);
+    let p = t.funded(stake);
+    let q = t.funded(stake);
+    t.join(id, &p);
+    assert_eq!(t.client().get_challenge(&id).pot, stake);
+    assert_rejected(t.client().try_join(&id, &q));
+    assert_eq!(t.balance(&q), stake);
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.pot, stake);
+    assert_eq!(ch.participant_count, 1);
+    assert!(t.client().get_participant(&id, &q).is_none());
+}
+
+// 30. Large simulation: 220 participants (past the old 50 cap),
+// 150 finishers, O(1) settle, exact pull claims, bounded pages.
+#[test]
+fn large_challenge_220_participants() {
+    let t = TestEnv::new();
+    // One period, one required check-in, stake 10: pot 2200, split
+    // share 2200 / 150 = 14, dust 2200 - 2100 = 100 to charity.
+    let id = create_custom(&t, 10, START, PERIOD, 1, 1, SettlementMode::Split);
+    let players: std::vec::Vec<Address> = (0..220).map(|_| t.funded(10)).collect();
+    for p in &players {
+        t.join(id, p);
+    }
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.participant_count, 220);
+    assert_eq!(ch.pot, 2200);
+    assert_eq!(t.balance(&t.contract_id), 2200);
+
+    // Pages are capped at 100 entries per read however large the
+    // requested limit is.
+    assert_eq!(t.client().get_participants_page(&id, &0, &1000).len(), 100);
+    assert_eq!(t.client().get_participants_page(&id, &100, &1000).len(), 100);
+    assert_eq!(t.client().get_participants_page(&id, &200, &1000).len(), 20);
+    assert_eq!(
+        t.client().get_participants_page(&id, &219, &10).get(0).unwrap(),
+        players[219]
+    );
+
+    // First 150 check in and are confirmed; the other 70 do nothing.
+    t.set_time(START + 10);
+    for p in &players[..150] {
+        t.client().submit_checkin(&id, p, &t.proof(7));
+        t.client().confirm_checkin(&id, p, &0);
+    }
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.finisher_count, 150);
+    assert_eq!(ch.pending_checkins, 0);
+
+    t.set_time(START + PERIOD);
+    // Claim before settle is rejected even for a finisher.
+    assert_rejected(t.client().try_claim(&id, &players[0]));
+    t.client().settle(&id);
+
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.status, Status::Settled);
+    assert_eq!(ch.finisher_count, 150);
+    assert_eq!(ch.claim_amount, 14);
+    assert_eq!(ch.charity_amount, 100);
+    assert!(ch.charity_paid);
+    // Charity dust was paid by settle; claims are still in the pot.
+    assert_eq!(t.balance(&t.charity), 100);
+    assert_eq!(t.balance(&t.contract_id), 2100);
+
+    for p in &players[..150] {
+        assert_eq!(t.claim(id, p), 14);
+        assert_eq!(t.balance(p), 14);
+    }
+    // Double claim and non-finisher claim are rejected at scale too.
+    assert_rejected(t.client().try_claim(&id, &players[0]));
+    assert_rejected(t.client().try_claim(&id, &players[219]));
+    for p in &players[150..] {
+        assert_eq!(t.balance(p), 0);
+    }
+    let ch = t.client().get_challenge(&id);
+    assert_eq!(ch.claimed_count, 150);
+    assert_eq!(ch.total_claimed, 2100);
+    assert_eq!(ch.total_claimed + ch.charity_amount, ch.pot);
+    assert_eq!(t.balance(&t.contract_id), 0);
 }
