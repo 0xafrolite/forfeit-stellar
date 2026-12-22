@@ -33,6 +33,11 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   https://web-production-7b601819.up.railway.app
 - [x] GitHub repo live: https://github.com/Okiki3/forfeit-stellar
   (first snapshot push `c8221f85`, 22 Dec)
+- [x] **Full loop proven live on futurenet** (22 Dec): contract
+  `CDZXXNBLL7JN7VBIBYTRFXQNTO7Q44XIEVYNCZXFGC6X4U5HCNSSUSQK`, 4 stake 20 XLM,
+  check-ins + referee confirms, 1 flakes, settle pays 3 finishers, dust to
+  charity, contract emptied. Tx hashes in `DEPLOYMENT.md` /
+  `scripts/deployment-futurenet.json`.
 
 ### In progress
 - [ ] Next.js web app with demo mode (`web/` — landing, create, challenge, referee panel); build verification pending

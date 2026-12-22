@@ -1,0 +1,149 @@
+{
+  "network": "futurenet",
+  "rpc": "https://rpc-futurenet.stellar.org",
+  "xlmSac": "CB64D3G7SM2RTH6JSGG34DDTFTQ5CFDKVDZJZSODMCX4NJ2HV2KN7OHT",
+  "accounts": {
+    "creator": "GBKX2FJBQENADIRXYWVW3AWW2JOFDHPWZULOMZPUNK75WSNZEB35OWXC",
+    "referee": "GAOUEWOW6U3VIWL566GZHD5UUUNIKMDS2LDQL7IDGMA4LBILICCT43PT",
+    "charity": "GBTJ4AICWX7TD7UHJ3BS6JYN4K7GQ2B2HWSOM4Q2UPTG5P3UQAXA7MVY",
+    "ada": "GANTKHX7DOVQZLMSVCIGLMOBSAUDMRFQ7IJHCFIRVQ2JGMGDUW7UEDP2",
+    "sam": "GD4BMTRIE5XCQVZ2EPKIQ66CBKAZGS3BEAJ4XED5NCQFGWTCULE5VIVT",
+    "presh": "GCMNZO6P6KE3QMK3IJEWBRLIYKS6JSFOPAMPFYKTGTYFRZ25WLAVGCU2",
+    "king": "GC4DOS72IBBSYUJKGHWMSWK3TZG2VZLIQH7CHXTM62HZTMRIC4NUHAIF"
+  },
+  "txs": {
+    "uploadWasm": "140cc7272f320397b4994a70a88b896fd9d136106687deb354d06f36badf7a64",
+    "deploy": "1245df9a4953c82e51f2c2766247aefea89283a17d99503e729f58f98da302f3",
+    "createChallenge": "31eded894cb6aa0c6b6cadc97785f10c2f48b9ca0f8355f8456c51cf3162224e",
+    "joins": {
+      "ada": "da980fb6d83e38eb74875819890a0e84ba7bbfbc48f7b25eff41a1234d56eb96",
+      "sam": "d542b3f06f513862a786973213dadd654dbd83a7db6a8b9c055197fd42511330",
+      "presh": "fd22a6808af19b1d960b26381b476f6c1a64dd0343059c13474a3ff275d1d3da",
+      "king": "870ed1075c5112c9dc50b05b48e0318aca9ced3914b6250c71753c18a90db2ed"
+    },
+    "checkins": [
+      {
+        "player": "ada",
+        "period": 0,
+        "hash": "e7dfd335846a4e561deca792181a85f8ca46de27f7e19778db209ec51b4a9610"
+      },
+      {
+        "player": "sam",
+        "period": 0,
+        "hash": "c5cb5c9f68d5235461cc7ca091534de5961de58aa19d2768bd5da0afcd9e3bef"
+      },
+      {
+        "player": "presh",
+        "period": 0,
+        "hash": "38d52fa79fe12a50a304030bdf94ef4825afc0e119927e8a11405659b1296b8c"
+      },
+      {
+        "player": "king",
+        "period": 0,
+        "hash": "be5451f42ec19b13c6ae18aa67b4d54072c17369341714498485a621501181b7"
+      },
+      {
+        "player": "ada",
+        "period": 1,
+        "hash": "6622dbd8f13b1ce1c7ca678b5e3a06ad3ac2e221eab602a602c0f3f77d69dc85"
+      },
+      {
+        "player": "sam",
+        "period": 1,
+        "hash": "37a6f837ac5e3f63a256dce453825e5827b38652abf2b7cde1c4c82f4188be99"
+      },
+      {
+        "player": "presh",
+        "period": 1,
+        "hash": "ec5aaeb45380fd2a2266a5d4235f5473f06f81151fb354961e3ce520009afbdd"
+      },
+      {
+        "player": "ada",
+        "period": 2,
+        "hash": "3d50be461c3e54f20272ff11ebb2d6d009982b0bfde46d48c511475386eb696c"
+      },
+      {
+        "player": "sam",
+        "period": 2,
+        "hash": "c5c14323fe12fcbe79f6ec93a9c64cea9ef7d5779d0135af0f4f7b72a33f8acb"
+      },
+      {
+        "player": "presh",
+        "period": 2,
+        "hash": "d34ecbb2b52982b60897934b05158ba1bd6710e8029f4e9f84ef19565dfee59f"
+      }
+    ],
+    "confirms": [
+      {
+        "player": "ada",
+        "period": 0,
+        "hash": "6a34f2849d9075e374d2c2521917d07981df22aa21866ec54438f88971be81af"
+      },
+      {
+        "player": "sam",
+        "period": 0,
+        "hash": "bc4753cad4929284703076837604507d62fb1a78d9c16f16d12661dd3a328012"
+      },
+      {
+        "player": "presh",
+        "period": 0,
+        "hash": "35d089c519d66bc671ed8531c8e19a2f59d4827bca0e3a6e5a6a5bb4c243db40"
+      },
+      {
+        "player": "king",
+        "period": 0,
+        "hash": "6b1cf67eb6705f1c2cf85bff6fb5ebe1569cc8c40404ecf5aa875d55fb04322a"
+      },
+      {
+        "player": "ada",
+        "period": 1,
+        "hash": "9d726ed4d87df50baed3730f7779ed4ba459679abb305fed37c217f496377979"
+      },
+      {
+        "player": "sam",
+        "period": 1,
+        "hash": "90bc051a31d8470553b5137b876f94a021a3a0370e1767d86324db1f91340bd4"
+      },
+      {
+        "player": "presh",
+        "period": 1,
+        "hash": "c1d1b50c08b7215bdf5daecec74d7bc28130f4c4991a635b8934f0c69730d9ad"
+      },
+      {
+        "player": "ada",
+        "period": 2,
+        "hash": "812138574ee9537c04ba0fe24d7dbee05ed1b3fb431fd9429adf919c36918421"
+      },
+      {
+        "player": "sam",
+        "period": 2,
+        "hash": "00ba9364e107d842f808ec3cc5ddaa78311de54ec3dfdb08ceebc4ed57758257"
+      },
+      {
+        "player": "presh",
+        "period": 2,
+        "hash": "230c7d18611453ea71c4f0556361eb139e65651ec1172e8de3059ed21cfd7093"
+      }
+    ],
+    "markFailed": "f309f9438902c54b366dcef7c17ac1b396f63f44fef7c21fa379544bca6aa812",
+    "settle": "b192c7a9578bf0fa82cc22ecd98b79dd6f9118fbc0dcbcd42e18d369cc63224a"
+  },
+  "contractId": "CDZXXNBLL7JN7VBIBYTRFXQNTO7Q44XIEVYNCZXFGC6X4U5HCNSSUSQK",
+  "challenge": {
+    "stakeXlm": 20,
+    "periodSecs": 60,
+    "numPeriods": 3,
+    "requiredCheckins": 3,
+    "start": 1797950478,
+    "end": 1797950658,
+    "id": "1"
+  },
+  "balancesAfterStroops": {
+    "ada": "100066434921",
+    "sam": "100066529498",
+    "presh": "100066529478",
+    "king": "99799922882",
+    "charity": "100000000002",
+    "contract": "0"
+  }
+}
