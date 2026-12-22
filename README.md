@@ -197,6 +197,44 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   refund window are recorded there as undecided. Think hard before
   mainnet.
 
+- [x] Connect wallet rebuilt (22 Dec 18:51 GMT, founder escalation):
+  tapping "Open wallet app" gave a red "Connection was cancelled"
+  toast and no wallet picker ever appeared. Root cause, with
+  evidence: the kit WalletConnect module delegates its picker to
+  Reown AppKit (configured inside the kit for EVM mainnet), and
+  AppKit fetches its wallet list from api.web3modal.org, which
+  returns 403 Forbidden for this site origin because the Reown
+  project domain allowlist is empty (verified by curl with the
+  site Origin header; allowedOrigins is []). The picker therefore
+  never rendered, and our error mapping masked the failure as
+  "cancelled". Fix: AppKit removed from the flow entirely. One
+  clean wallet list modal owned by the app: wallet rows with real
+  icons, subtitle "Stellar testnet. Test money, no real value."
+  Mobile rows: Freighter, LOBSTR, Scopuly wallet apps through
+  WalletConnect SignClient directly (@walletconnect/sign-client
+  2.23.0 pinned) with registry deep links
+  (freighterwallet://wc?uri=..., lobstr://wc?uri=...,
+  scopuly://wc?uri=...), then Albedo and xBull in browser. Hana
+  has no WalletConnect registry entry, so no app deep link exists;
+  inside the Hana in-app browser Hana is a normal row, outside it
+  one footer line offers copy-link for the Hana browser. Desktop
+  rows: Freighter, Albedo, xBull, Hana, LOBSTR extensions through
+  official kit modules directly (setWallet + getAddress, kit auth
+  modal unused, not-installed rows marked), plus WalletConnect QR
+  scan. Signing: kit modules for browser wallets, SignClient
+  stellar_signXDR on stellar:testnet for wallet apps, session
+  restored and validated on reload, disconnect ends the session.
+  Errors are specific (declined, expired, not installed, wrong
+  network, origin_not_allowed with dashboard steps), never a fake
+  cancelled. Founder dashboard action still recommended: add
+  https://web-production-7b601819.up.railway.app under Configure
+  Domains at dashboard.reown.com so Reown APIs accept the origin.
+  Sources: kit 2.8.0 wallet-connect module source in node_modules,
+  WalletConnect explorer registry
+  (explorer-api.walletconnect.com/v3/wallets, stellar chains),
+  https://github.com/stellar/freighter-mobile/blob/HEAD/docs/walletconnect-rpc-methods.md
+  Founder phone click-through remains the final check.
+
 ### In progress
 - [ ] Founder real-wallet click-through on desktop and mobile
 - [ ] Demo video (script in the submission pack)

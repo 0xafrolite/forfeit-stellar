@@ -1,73 +1,117 @@
 "use client";
 
-// Connect wallet button. The connect modal itself is the official
-// Stellar Wallets Kit modal (see lib/wallet.ts): it renders its own
-// overlay, wallet list and approval flows for Freighter, Albedo,
-// xBull, LOBSTR and Hana on testnet.
+// Connect wallet button and modal.
 //
-// On a phone there are no browser extensions, so extension wallets
-// are unavailable and their kit entries used to redirect to wallet
-// websites. That is fixed two ways: the kit hides unsupported
-// wallets on mobile, and this component first shows a plain sheet
-// that separates wallet apps (Hana, LOBSTR, Freighter, through
-// WalletConnect or the wallet in-app browser) from wallets that
-// connect in this browser (Albedo, xBull). No tap here sends the
-// user to a marketing website.
+// One clean wallet list, like top Web3 products: tap a wallet row,
+// approve in that wallet, come back connected. Rows only include
+// wallets that truly work on this device (see walletRows in
+// lib/wallet.ts): wallet apps on mobile through WalletConnect deep
+// links, Albedo/xBull in browser, extensions on desktop, QR scan
+// on desktop. No explanation paragraphs, no dead ends.
 //
-// No address is ever typed in or pasted here. The address shown is
-// the one the wallet approved, so nobody can pose as someone else.
+// The modal is portalled to document.body. It must never render
+// inside the sticky header: the header uses backdrop-filter, which
+// makes it the containing block for fixed descendants, so a fixed
+// sheet inside it is sized to the 64px header instead of the
+// screen and only its bottom strip shows.
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  connectWallet,
-  connectWalletConnect,
+  cancelPendingConnect,
+  connectRow,
+  detectAvailability,
   disconnectWallet,
-  injectedWalletPresent,
+  hanaInjected,
   isMobileBrowser,
+  OPEN_MODAL_EVENT,
   shortAddress,
   useWallet,
-  walletConnectConfigured,
+  validateStoredSession,
+  walletRows,
   WalletError,
+  type WalletRow,
 } from "../lib/wallet";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet/account/";
 
+type View =
+  | { kind: "list" }
+  | { kind: "waiting"; row: WalletRow; uri: string }
+  | { kind: "qr"; row: WalletRow; uri: string; qr: string };
+
 export default function WalletButton() {
   const wallet = useWallet();
-  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<View>({ kind: "list" });
+  const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [availability, setAvailability] = useState<Record<string, boolean>>({});
+  const [rows, setRows] = useState<WalletRow[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
-
-  // The sheet is portalled to document.body. It must never render
-  // inside the sticky header: the header uses backdrop-filter,
-  // which makes it the containing block for fixed descendants, so
-  // a fixed sheet inside it is sized to the 64px header instead of
-  // the screen and only its bottom strip shows. That was the
-  // strip-only bug on phones.
+  const abortRef = useRef<AbortController | null>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  // While the sheet is open: lock body scroll, close on Escape.
   useEffect(() => {
-    if (!sheetOpen) return;
+    void validateStoredSession();
+  }, []);
+
+  const openModal = useCallback(() => {
+    setRows(walletRows());
+    setView({ kind: "list" });
+    setError("");
+    setBusyId("");
+    setOpen(true);
+  }, []);
+
+  // Create and live pages call connectWallet(), which asks this
+  // component to open the modal and resolves on connect.
+  useEffect(() => {
+    function onOpen() {
+      if (!wallet) openModal();
+    }
+    window.addEventListener(OPEN_MODAL_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_MODAL_EVENT, onOpen);
+  }, [openModal, wallet]);
+
+  // Mark extension rows that are not installed.
+  useEffect(() => {
+    if (!open || rows.length === 0) return;
+    let live = true;
+    void detectAvailability(rows).then((map) => {
+      if (live) setAvailability(map);
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, rows]);
+
+  const closeModal = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setOpen(false);
+    setBusyId("");
+    cancelPendingConnect();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function onKey(ev: KeyboardEvent) {
-      if (ev.key === "Escape") setSheetOpen(false);
+      if (ev.key === "Escape") closeModal();
     }
     document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prevOverflow;
       document.removeEventListener("keydown", onKey);
     };
-  }, [sheetOpen]);
+  }, [open, closeModal]);
 
-  // Close the account menu on outside tap or Escape.
   useEffect(() => {
     if (!menuOpen) return;
     function onPointer(ev: PointerEvent) {
@@ -86,62 +130,62 @@ export default function WalletButton() {
     };
   }, [menuOpen]);
 
-  async function runConnect(fn: () => Promise<unknown>) {
-    setBusy(true);
+  async function onRow(row: WalletRow) {
+    if (busyId) return;
+    setBusyId(row.id);
     setError("");
-    // Close our sheet before the kit or Reown modal opens, so the
-    // wallet picker is never hidden behind this backdrop.
-    setSheetOpen(false);
+    const abort = new AbortController();
+    abortRef.current = abort;
     try {
-      await fn();
+      await connectRow(row, {
+        signal: abort.signal,
+        onUri: (uri) => {
+          if (row.kind === "qr") {
+            void import("qrcode")
+              .then((QR) =>
+                QR.toDataURL(uri, { width: 264, margin: 1 }),
+              )
+              .then((qr) => setView({ kind: "qr", row, uri, qr }))
+              .catch(() => setView({ kind: "waiting", row, uri }));
+          } else if (row.kind === "app") {
+            setView({ kind: "waiting", row, uri });
+          }
+        },
+      });
+      setOpen(false);
+      setView({ kind: "list" });
     } catch (err) {
+      if (err instanceof WalletError && err.code === "aborted") {
+        setView({ kind: "list" });
+        return;
+      }
+      setView({ kind: "list" });
       setError(
         err instanceof WalletError
           ? err.message
-          : "The wallet picker could not open. Check your connection and try again.",
+          : "That wallet could not connect. Try again or pick another wallet.",
       );
     } finally {
-      setBusy(false);
+      setBusyId("");
+      abortRef.current = null;
     }
   }
 
-  function onConnect() {
-    // Phone browser and no injected wallet provider: explain the
-    // two real paths first. Desktop, and wallet in-app browsers,
-    // go straight to the official kit modal.
-    if (isMobileBrowser() && !injectedWalletPresent()) {
-      setError("");
-      setSheetOpen(true);
-      return;
-    }
-    void runConnect(connectWallet);
-  }
-
-  async function copySiteLink() {
+  async function copyText(text: string, done: () => void) {
     try {
-      await navigator.clipboard.writeText(window.location.href);
-      setLinkCopied(true);
-      window.setTimeout(() => setLinkCopied(false), 2500);
+      await navigator.clipboard.writeText(text);
+      done();
+      window.setTimeout(() => {
+        setCopied(false);
+        setLinkCopied(false);
+      }, 2500);
     } catch {
-      setLinkCopied(false);
+      // Clipboard blocked: the link stays visible to copy manually.
     }
   }
 
-  async function onDisconnect() {
-    setMenuOpen(false);
-    await disconnectWallet();
-  }
-
-  async function copyAddress() {
-    if (!wallet) return;
-    try {
-      await navigator.clipboard.writeText(wallet.address);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  }
+  const showHanaFooter =
+    isMobileBrowser() && !hanaInjected();
 
   return (
     <div className="wallet" ref={rootRef}>
@@ -164,7 +208,11 @@ export default function WalletButton() {
                 {wallet.walletName} · Stellar testnet (test money only)
               </p>
               <p className="wallet-menu-address">{wallet.address}</p>
-              <button type="button" role="menuitem" onClick={copyAddress}>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => copyText(wallet.address, () => setCopied(true))}
+              >
                 {copied ? "Copied" : "Copy address"}
               </button>
               <a
@@ -175,7 +223,14 @@ export default function WalletButton() {
               >
                 View on explorer
               </a>
-              <button type="button" role="menuitem" onClick={onDisconnect}>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  void disconnectWallet();
+                }}
+              >
                 Disconnect
               </button>
             </div>
@@ -185,129 +240,200 @@ export default function WalletButton() {
         <button
           type="button"
           className="btn btn-primary wallet-connect-btn"
-          disabled={busy}
-          onClick={onConnect}
+          onClick={openModal}
         >
-          {busy ? "Opening wallet picker..." : "Connect wallet"}
+          Connect wallet
         </button>
       )}
-      {sheetOpen &&
+      {open &&
         mounted &&
         createPortal(
           <div
             className="wallet-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Connect wallet"
-          onClick={() => !busy && setSheetOpen(false)}
-        >
-          <div className="wallet-modal" onClick={(ev) => ev.stopPropagation()}>
-            <div className="wallet-modal-head">
-              <h2>Connect wallet</h2>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                disabled={busy}
-                onClick={() => setSheetOpen(false)}
-                aria-label="Close"
-              >
-                Close
-              </button>
-            </div>
-            <p className="wallet-modal-note">
-              Forfeit runs on Stellar testnet, so the money has no real
-              value. Pick how you want to connect.
-            </p>
-            <ul className="wallet-list">
-              {walletConnectConfigured() ? (
-                <li>
-                  <button
-                    type="button"
-                    className="wallet-option"
-                    disabled={busy}
-                    onClick={() => void runConnect(connectWalletConnect)}
-                  >
-                    <span className="wallet-option-icon" aria-hidden="true">W</span>
-                    <span className="wallet-option-text">
-                      <strong>Open wallet app</strong>
-                      <span>
-                        Freighter, LOBSTR and other Stellar wallet apps.
-                        Your wallet app opens, you approve, then you come
-                        back here connected.
-                      </span>
-                    </span>
-                  </button>
-                  <p className="wallet-modal-note">
-                    Using Hana and it does not appear in the wallet list?
-                    Copy the link, open Hana, paste it in the Hana
-                    browser, then tap Connect wallet there.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn btn-secondary wallet-copy-link"
-                    onClick={copySiteLink}
-                  >
-                    {linkCopied ? "Link copied" : "Copy link for Hana app"}
-                  </button>
-                </li>
-              ) : (
-                <li>
-                  <div className="wallet-option wallet-option-static">
-                    <span className="wallet-option-icon" aria-hidden="true">H</span>
-                    <span className="wallet-option-text">
-                      <strong>Hana, LOBSTR or Freighter app</strong>
-                      <span>
-                        Open this page inside your wallet app browser,
-                        then tap Connect wallet. In Hana: copy the link
-                        below, open Hana, paste it in the Hana browser.
-                        Direct app opening is being switched on.
-                      </span>
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-secondary wallet-copy-link"
-                    onClick={copySiteLink}
-                  >
-                    {linkCopied ? "Link copied" : "Copy link for wallet app"}
-                  </button>
-                </li>
-              )}
-              <li>
+            role="dialog"
+            aria-modal="true"
+            aria-label="Connect wallet"
+            onClick={closeModal}
+          >
+            <div
+              className="wallet-modal"
+              onClick={(ev) => ev.stopPropagation()}
+            >
+              <div className="wallet-modal-head">
+                <h2>Connect wallet</h2>
                 <button
                   type="button"
-                  className="wallet-option"
-                  disabled={busy}
-                  onClick={() =>
-                    void runConnect(() =>
-                      connectWallet({ forceKitModal: true }),
-                    )
-                  }
+                  className="btn btn-ghost"
+                  onClick={closeModal}
+                  aria-label="Close"
                 >
-                  <span className="wallet-option-icon" aria-hidden="true">A</span>
-                  <span className="wallet-option-text">
-                    <strong>Connect in this browser</strong>
-                    <span>
-                      Albedo or xBull. You approve in a secure wallet
-                      window, no app needed.
-                    </span>
-                  </span>
+                  Close
                 </button>
-              </li>
-            </ul>
-            <p className="wallet-modal-foot">
-              Browser extension wallets only work on a computer. Nothing
-              here sends you to a wallet website.
-            </p>
+              </div>
+              <p className="wallet-modal-note">
+                Stellar testnet. Test money, no real value.
+              </p>
+
+              {view.kind === "list" && (
+                <>
+                  <ul className="wallet-list">
+                    {rows.map((row) => {
+                      const notInstalled =
+                        row.kind === "extension" &&
+                        availability[row.id] === false;
+                      return (
+                        <li key={row.id}>
+                          <button
+                            type="button"
+                            className="wallet-option"
+                            disabled={Boolean(busyId) || notInstalled}
+                            onClick={() => void onRow(row)}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              className="wallet-option-img"
+                              src={row.icon}
+                              alt=""
+                              width={40}
+                              height={40}
+                              loading="lazy"
+                              onError={(ev) => {
+                                ev.currentTarget.style.display = "none";
+                              }}
+                            />
+                            <span className="wallet-option-text">
+                              <strong>{row.name}</strong>
+                              <span>{row.sub}</span>
+                            </span>
+                            <span className="wallet-option-state">
+                              {busyId === row.id
+                                ? "Opening..."
+                                : notInstalled
+                                  ? "Not installed"
+                                  : ""}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {error && (
+                    <div className="wallet-modal-error" role="alert">
+                      <p>{error}</p>
+                    </div>
+                  )}
+                  {showHanaFooter && (
+                    <p className="wallet-modal-foot">
+                      Using Hana?{" "}
+                      <button
+                        type="button"
+                        className="wallet-foot-link"
+                        onClick={() =>
+                          copyText(window.location.href, () =>
+                            setLinkCopied(true),
+                          )
+                        }
+                      >
+                        {linkCopied
+                          ? "Link copied, paste it in the Hana browser"
+                          : "Copy link and open it in the Hana browser"}
+                      </button>
+                    </p>
+                  )}
+                </>
+              )}
+
+              {view.kind === "waiting" && (
+                <div className="wallet-waiting">
+                  <span className="wallet-spinner" aria-hidden="true" />
+                  <p className="wallet-waiting-title">
+                    Approve in {view.row.name}
+                  </p>
+                  <p className="wallet-modal-note">
+                    Your wallet app should be open. Approve the
+                    connection there, then come back here.
+                  </p>
+                  <div className="wallet-waiting-actions">
+                    {view.row.deepLink && (
+                      <a
+                        className="btn btn-primary"
+                        href={view.row.deepLink(view.uri)}
+                      >
+                        Open {view.row.name} again
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        abortRef.current?.abort();
+                        setView({ kind: "list" });
+                        setBusyId("");
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  {view.row.storeUrl && (
+                    <p className="wallet-modal-foot">
+                      App did not open?{" "}
+                      <a
+                        href={view.row.storeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Get {view.row.name}
+                      </a>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {view.kind === "qr" && (
+                <div className="wallet-waiting">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className="wallet-qr"
+                    src={view.qr}
+                    alt="WalletConnect pairing QR code"
+                    width={264}
+                    height={264}
+                  />
+                  <p className="wallet-waiting-title">
+                    Scan with your wallet app
+                  </p>
+                  <p className="wallet-modal-note">
+                    Freighter, LOBSTR or Scopuly. Approve in the app
+                    and this page connects.
+                  </p>
+                  <div className="wallet-waiting-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() =>
+                        copyText(view.uri, () => setLinkCopied(true))
+                      }
+                    >
+                      {linkCopied ? "Pairing link copied" : "Copy pairing link"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        abortRef.current?.abort();
+                        setView({ kind: "list" });
+                        setBusyId("");
+                      }}
+                    >
+                      Back
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>,
           document.body,
         )}
-      {error && (
-        <p className="wallet-connect-error" role="alert">
-          {error}
-        </p>
-      )}
     </div>
   );
 }
