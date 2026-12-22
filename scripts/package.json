@@ -1,0 +1,1 @@
+{"dependencies":{"@stellar/stellar-sdk":"^17.5.0"},"description":"Forfeit testnet deploy + live demo scripts (Stellar testnet only, no real funds)","name":"forfeit-scripts","private":true,"scripts":{"demo":"node demo.mjs"},"type":"module"}

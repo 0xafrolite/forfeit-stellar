@@ -1,0 +1,28 @@
+# Rust / Soroban
+target/
+contracts/forfeit/target/
+
+# Node / Next.js
+node_modules/
+web/node_modules/
+web/.next/
+web/out/
+scripts/node_modules/
+.next/
+out/
+dist/
+
+# Env & secrets — testnet demo keys only, never commit
+.env
+.env.*
+!.env.example
+.demo-keys.json
+**/.demo-keys*.json
+*.secret
+*.key
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.log
