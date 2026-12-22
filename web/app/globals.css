@@ -102,7 +102,6 @@ a{color:var(--primary);text-underline-offset:3px}
 .wallet-paste input{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius-md);color:var(--text);font:inherit;font-size:16px;padding:var(--s3) var(--s4);width:100%;min-height:52px}
 .wallet-paste input:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 3px var(--primary-soft)}
 .wallet-error{margin-top:var(--s4)}
-.wallet-modal-foot{margin:var(--s5) 0 0;color:var(--text-2);font-size:var(--text-small);line-height:var(--leading-small)}
 .wallet-option-static{cursor:default}
 .wallet-copy-link{width:100%;margin-top:var(--s2)}
 @media (max-width:640px){
@@ -449,12 +448,3 @@ table.payouts tr.total td{font-weight:var(--weight-black);border-top:2px solid v
 .wallet-option-img{width:40px;height:40px;flex:none;border-radius:50%;object-fit:cover;background:var(--surface-2)}
 .wallet-modal-error{margin-top:var(--s4);border:1px solid var(--danger-border);border-radius:var(--radius-lg);padding:var(--s3) var(--s4);color:var(--danger);font-size:var(--text-small);line-height:var(--leading-small)}
 .wallet-modal-error p{margin:0}
-.wallet-foot-link{border:0;background:none;padding:0;color:var(--primary);font:inherit;font-weight:var(--weight-bold);cursor:pointer;text-align:left}
-.wallet-waiting{display:grid;justify-items:center;text-align:center;gap:var(--s3);padding:var(--s4) 0 var(--s2)}
-.wallet-waiting .wallet-modal-note{margin:0}
-.wallet-waiting-title{font-size:var(--text-h3);font-weight:var(--weight-black);margin:0}
-.wallet-waiting-actions{display:flex;flex-wrap:wrap;gap:var(--s2);justify-content:center;margin-top:var(--s2)}
-.wallet-spinner{width:36px;height:36px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--primary);animation:wallet-spin .8s linear infinite}
-@keyframes wallet-spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.wallet-spinner{animation:none}}
-.wallet-qr{border-radius:var(--radius-lg);border:1px solid var(--border)}

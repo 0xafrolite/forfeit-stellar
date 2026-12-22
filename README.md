@@ -262,8 +262,22 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   https://developers.stellar.org/docs/build/agentic-payments/x402
   https://developers.stellar.org/docs/build/guides/freighter/connect-testnet
 
+- [x] Web wallets only (22 Dec 19:30 GMT, founder decision): founder
+  tested iPad and the wallet app rows redirected to app stores when
+  the app was not installed, with poor device detection. Mobile app
+  deep links, WalletConnect app flow, QR row, testnet preflight and
+  store redirects are removed entirely. One clean web wallet modal
+  serves phone, tablet and desktop: Albedo and xBull approve in a
+  secure wallet window with no app install, Freighter extension row
+  marked Not installed when absent, Hana only inside its in-app
+  browser, LOBSTR signer only when its extension is present. The app
+  never asks for a seed phrase; approval and signing happen in the
+  wallet own window, testnet pinned, wrong network plain error.
+  Direct WalletConnect and qrcode dependencies removed, CSP relay
+  hosts trimmed, Albedo and xBull frames kept.
+
 ### In progress
-- [ ] Founder real-wallet click-through on desktop and mobile
+- [ ] Founder real-wallet click-through on iPad, Android and desktop (web wallets: Albedo or xBull, no app install)
 - [ ] Demo video (script in the submission pack)
 
 ### Blockers

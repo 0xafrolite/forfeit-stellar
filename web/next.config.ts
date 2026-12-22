@@ -9,10 +9,9 @@ import type { NextConfig } from "next";
 //   dangerouslySetInnerHTML), which is what keeps that acceptable.
 // - Wallet icons in the kit modal load from stellar.creit.tech.
 // - connect-src allows the testnet RPC, testnet Horizon and
-//   Friendbot. Nothing here can reach mainnet endpoints. The
-//   WalletConnect relay hosts are listed so the kit WalletConnect
-//   module can reach mobile wallet apps when a project ID is set;
-//   without one that module never loads and nothing calls them.
+//   Friendbot. Nothing here can reach mainnet endpoints. Web
+//   wallets only since 22 Dec 19:30 GMT, so no WalletConnect
+//   relay hosts are listed.
 // - Albedo and xBull approve in a popup window on their own origin,
 //   so Cross-Origin-Opener-Policy must be same-origin-allow-popups:
 //   plain same-origin would sever window.opener and the signed
@@ -27,31 +26,16 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://stellar.creit.tech https://api.web3modal.org https://api.web3modal.com https://walletconnect.org https://walletconnect.com https://secure.walletconnect.org https://secure.walletconnect.com",
-  "font-src 'self' data: https://fonts.reown.com https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https://stellar.creit.tech",
+  "font-src 'self' data: https://fonts.gstatic.com",
   [
     "connect-src 'self'",
     "https://soroban-testnet.stellar.org",
     "https://horizon-testnet.stellar.org",
     "https://friendbot.stellar.org",
-    // Reown AppKit and WalletConnect relay. The SignClient default
-    // relay is relay.walletconnect.org, so listing only the .com
-    // host silently blocks pairing. Both are required, plus the
-    // AppKit API and analytics hosts the modal calls.
-    "https://relay.walletconnect.com",
-    "wss://relay.walletconnect.com",
-    "https://relay.walletconnect.org",
-    "wss://relay.walletconnect.org",
-    "https://api.web3modal.org",
-    "https://api.web3modal.com",
-    "https://api.reown.com",
-    "https://rpc.walletconnect.org",
-    "https://rpc.walletconnect.com",
-    "https://pulse.walletconnect.org",
-    "https://pulse.walletconnect.com",
     ...(isDev ? ["ws://localhost:*", "http://localhost:*"] : []),
   ].join(" "),
-  "frame-src 'self' https://albedo.link https://wallet.xbull.app https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.com https://secure.walletconnect.org https://secure.reown.com",
+  "frame-src 'self' https://albedo.link https://wallet.xbull.app",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "media-src 'self' blob:",

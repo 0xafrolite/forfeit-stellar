@@ -44,14 +44,14 @@ challenge spam is creator-funded.
 
 | Severity | Finding | Status |
 |---|---|---|
-| High | Wallet connect showed only a text strip on mobile, no modal. Hand-rolled modal also had a paste-an-address path that allowed impersonation in the UI. | Fixed. App-owned wallet list modal, testnet pinned, address only from wallet approval, non-testnet wallets disconnected with a plain error. Browser wallets use official Stellar Wallets Kit 2.8.0 modules directly; wallet apps use WalletConnect SignClient directly with registry deep links. Reown AppKit picker removed 22 Dec: its wallet-list API 403s origins missing from the project domain allowlist (empty allowlist verified), so the picker never rendered and failures were masked as cancelled. |
-| Medium | Mobile wallet entries (Hana, LOBSTR, Freighter) redirected to wallet websites on Android Chrome: kit modules only detect injected extension or in-app providers, so the modal treated installed apps as not installed. | Fixed. Mobile modal lists only wallets that work on the device: Freighter, LOBSTR, Scopuly apps via WalletConnect SignClient deep links, Albedo and xBull in browser. Hana has no WalletConnect registry entry; it connects inside its in-app browser, one footer line offers copy-link. Project ID lives only in Railway env, never borrowed or hardcoded. CSP allows WalletConnect relay hosts. Origin allowlist 403 is detected and surfaced by name with dashboard steps. |
+| High | Wallet connect showed only a text strip on mobile, no modal. Hand-rolled modal also had a paste-an-address path that allowed impersonation in the UI. | Fixed. App-owned wallet list modal, testnet pinned, address only from wallet approval, non-testnet wallets disconnected with a plain error. Web wallets use official Stellar Wallets Kit 2.8.0 modules directly. Wallet app deep links were removed 22 Dec 19:30 GMT by founder decision after iPad testing sent users to app stores; see wallet matrix. |
+| Medium | Mobile wallet entries redirected to wallet websites and app stores when apps were missing, and wallet apps in mainnet mode rejected testnet pairing. | Fixed by removal, founder decision 22 Dec 19:30 GMT. Web wallets only, same modal on phone, tablet and desktop: Albedo and xBull secure window, Freighter extension marked Not installed when absent, Hana inside its in-app browser, LOBSTR signer only when injected. No deep links, no store redirects, no QR. App never asks for a seed phrase. |
 | Medium | No security headers. | Fixed. CSP locked to self plus testnet RPC, Horizon, Friendbot and wallet frames; nosniff; frame deny; referrer policy; permissions policy; COOP popup-safe; HSTS in production. Verified against a production server. |
 | Medium | Proof upload trusted file extension and MIME type; SVG script risk. | Fixed. Magic-byte sniffing, SVG and renamed scripts rejected, 20MB cap, safe file name display, preview URLs revoked. |
 | Medium | Wallet could return a different transaction than the one simulated. | Fixed. Signed transaction is verified against the simulated call (source, sequence, operation fingerprint, auth entries, signature present) before submission. |
 | Low | User text rendered without spoofing controls; external links missing rel attributes; demo localStorage state parsed without validation. | Fixed. Bidi-spoof stripping and length caps, address and hash validation before explorer links, rel noopener noreferrer everywhere, demo state validated field by field on load. |
 | Low | XSS sinks. | None found. Zero `dangerouslySetInnerHTML`, `innerHTML` or `eval` in web source. CSP still allows inline scripts because Next.js hydration and the kit modal require it; acceptable while no user HTML exists, revisit with nonces if a server is added. |
-| Info | `npm audit` cannot run in the build environment: registry returns 403 policy_denied. | Open. Direct dependencies are pinned exact and current (next 16.5.3, react 19.3.1, stellar-wallets-kit 2.8.0, stellar-sdk 17.5.0, @walletconnect/sign-client 2.23.0, qrcode 1.5.4). Transitive vulnerabilities are unverified until the audit endpoint is allowed. Run `npm audit` in CI before mainnet. |
+| Info | `npm audit` cannot run in the build environment: registry returns 403 policy_denied. | Open. Direct dependencies are pinned exact and current (next 16.5.3, react 19.3.1, stellar-wallets-kit 2.8.0, stellar-sdk 17.5.0). Transitive vulnerabilities are unverified until the audit endpoint is allowed. Run `npm audit` in CI before mainnet. |
 
 ## Test coverage
 
@@ -141,17 +141,22 @@ approves in writing.
 - [ ] Incident plan: pause is impossible by design (no upgrade path), so
       the plan is communication, charity transparency and a new contract
 
-## Wallet matrix (22 Dec 2026, testnet)
+## Wallet matrix (22 Dec 2026, testnet, web wallets only)
+
+Founder decision 22 Dec 19:30 GMT: mobile app deep links removed.
+No WalletConnect app flow, no QR, no app store redirects, no
+testnet preflight. Same modal on phone, tablet and desktop. The
+app never asks for a seed phrase or private key; approval and
+signing happen in the wallet own window or extension.
 
 | Wallet | Device | Network | Works | Source |
 |---|---|---|---|---|
-| Albedo | Mobile and desktop browser | Testnet | Yes, secure window approval | Stellar Wallets Kit module |
-| xBull | Mobile and desktop browser | Testnet | Yes, secure window approval | Stellar Wallets Kit module |
-| Hana | Mobile in-app browser, desktop extension | Testnet when set in wallet | Yes inside Hana browser or extension, no WalletConnect deep link exists | Kit supported wallets page |
-| Freighter (Varial) app | Mobile | Pubnet and testnet | Only when app is set to Testnet, modal preflight warns first | https://github.com/stellar/freighter-mobile/blob/HEAD/docs/walletconnect-rpc-methods.md |
-| LOBSTR app | Mobile | Pubnet by default, testnet when turned on | Only with testnet on in app, mainnet mode rejects testnet proposal with did-not-request toast, founder phone test 22 Dec | Founder screenshot, LOBSTR WalletConnect help articles |
-| Scopuly app | Mobile | WalletConnect stellar namespace | Same testnet preflight as other app rows | WalletConnect explorer registry |
-| Freighter, Hana, LOBSTR signer extensions | Desktop | Testnet when set in extension | Yes when installed, not-installed rows marked | Stellar Wallets Kit modules |
-| WalletConnect QR | Desktop to phone | Testnet | Phone app must be set to Testnet before scanning | SignClient pairing, kit module source |
+| Albedo | Phone, tablet, desktop browser | Testnet | Yes, secure window approval, no install | Stellar Wallets Kit module |
+| xBull | Phone, tablet, desktop browser | Testnet | Yes, secure window approval, no install | Stellar Wallets Kit module |
+| Freighter | Desktop browser extension | Testnet when set in extension | Yes when installed, row marked Not installed when absent, no store redirect | Stellar Wallets Kit module |
+| Hana | Hana in-app browser only | Testnet when set in wallet | Row appears only when Hana provider is injected | Kit supported wallets page |
+| LOBSTR signer | Desktop browser extension | Testnet when set in extension | Row appears only when signer extension is present | Stellar Wallets Kit module |
 
-Pairing proposal matches kit 2.8.0 WalletConnect module: requiredNamespaces stellar, methods stellar_signXDR, chains stellar:testnet, events empty; optional signAndSubmit, signMessage, signAuthEntry. WalletConnect code stays ready for mainnet later by changing the chain config, no mainnet enabled now.
+Signing is pinned to the testnet passphrase. A wallet reporting a
+different network is disconnected with a plain error. Hana in-app
+browser still works through provider injection.
