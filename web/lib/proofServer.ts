@@ -10,8 +10,10 @@ import "server-only";
 // signature, can fetch it. Files delete 24 hours after the
 // challenge ends (lazy cleanup on every proof request).
 
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { spawn } from "node:child_process";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import {
   Address,
@@ -53,6 +55,33 @@ function authSecret(): string | null {
   return null;
 }
 
+export type CodeStatus = "found" | "not_found" | "unsure";
+
+/**
+ * Advisory auto-checks run at upload time. They never reject an
+ * upload by themselves: the referee and the group still decide.
+ * The expected daily code is never stored, only an HMAC of it, and
+ * no OCR text is stored, only the status and confidence.
+ */
+export interface ProofChecks {
+  codeStatus: CodeStatus;
+  /** HMAC of the expected code for this period, "" if no secret. */
+  codeHash: string;
+  onTime: boolean;
+  duplicate: boolean;
+  duplicateOf?: { participant: string; period: number };
+  ocrConfidence?: number;
+}
+
+export const FLAG_REASONS = ["fake", "reused", "wrong", "code_missing"] as const;
+export type FlagReason = (typeof FLAG_REASONS)[number];
+
+export interface ProofFlag {
+  wallet: string;
+  reason: FlagReason;
+  at: number;
+}
+
 export interface ProofMeta {
   challengeId: string;
   participant: string;
@@ -63,6 +92,21 @@ export interface ProofMeta {
   description: string;
   submittedAt: number;
   challengeEndTime: number;
+  checks?: ProofChecks;
+  flags?: ProofFlag[];
+  flagCount?: number;
+  disputed?: boolean;
+}
+
+export type ProofTypeSetting = "photo" | "video" | "either";
+
+export interface ProofSettings {
+  challengeId: string;
+  proofType: ProofTypeSetting;
+  /** Proof is always visible to the whole challenge group. */
+  publicToGroup: true;
+  creator: string;
+  updatedAt: number;
 }
 
 const KIND_EXT: Record<string, string> = {
@@ -289,7 +333,11 @@ const addr = (pub: string) => new Address(pub).toScVal();
 export interface ChainChallenge {
   referee: string;
   creator: string;
+  startTime: number;
   endTime: number;
+  periodSecs: number;
+  numPeriods: number;
+  participantCount: number;
 }
 
 export async function chainChallenge(id: bigint): Promise<ChainChallenge | null> {
@@ -302,7 +350,11 @@ export async function chainChallenge(id: bigint): Promise<ChainChallenge | null>
     return {
       referee: isValidStellarAddress(raw.referee) ? raw.referee : "",
       creator: isValidStellarAddress(raw.creator) ? raw.creator : "",
+      startTime: Number(raw.start_time ?? 0),
       endTime: Number(raw.end_time ?? 0),
+      periodSecs: Number(raw.period_secs ?? 0),
+      numPeriods: Number(raw.num_periods ?? 0),
+      participantCount: Number(raw.participant_count ?? 0),
     };
   } catch {
     return null;
@@ -370,7 +422,7 @@ export async function cleanupExpired(): Promise<number> {
     const names = await readdir(dir);
     const now = Math.floor(Date.now() / 1000);
     for (const name of names) {
-      if (!name.endsWith(".json")) continue;
+      if (!name.endsWith(".json") || name.startsWith("settings-")) continue;
       try {
         const meta = JSON.parse(
           await readFile(path.join(dir, name), "utf8"),
@@ -460,4 +512,425 @@ export function rateLimited(key: string, limit: number, windowMs: number): boole
   }
   entry.count++;
   return entry.count > limit;
+}
+
+// --- daily code --------------------------------------------------------
+// Each period has a short code, for example FORFEIT-4821, that the
+// participant writes on paper or holds up in the proof. The code is
+// an HMAC of challenge id and period under PROOF_AUTH_SECRET, so
+// nobody can guess a future period code without the secret, and the
+// server stores only an HMAC of the expected code in proof checks.
+
+export function dailyCode(
+  challengeId: string | bigint,
+  period: number,
+): string | null {
+  const secret = authSecret();
+  if (!secret) return null;
+  const digest = createHmac("sha256", secret)
+    .update(`forfeit-daily-code|${challengeId.toString()}|${period}`)
+    .digest();
+  const digits = String(digest.readUInt32BE(0) % 10000).padStart(4, "0");
+  return `FORFEIT-${digits}`;
+}
+
+export function dailyCodeHash(
+  challengeId: string | bigint,
+  period: number,
+): string {
+  const secret = authSecret();
+  const code = dailyCode(challengeId, period);
+  if (!secret || !code) return "";
+  return createHmac("sha256", secret)
+    .update(`forfeit-code-hash|${challengeId.toString()}|${period}|${code}`)
+    .digest("hex");
+}
+
+// --- proof settings ----------------------------------------------------
+// One small JSON file per challenge next to the proof files. The
+// creator picks photo, video or either. Proof stays public to the
+// whole group; there is no private mode.
+
+function settingsPath(challengeId: string): string {
+  return path.join(storageDir(), `settings-${challengeId}.json`);
+}
+
+export function defaultProofSettings(challengeId: string): ProofSettings {
+  return {
+    challengeId,
+    proofType: "either",
+    publicToGroup: true,
+    creator: "",
+    updatedAt: 0,
+  };
+}
+
+export async function readProofSettings(
+  challengeId: string,
+): Promise<ProofSettings> {
+  try {
+    const raw = JSON.parse(
+      await readFile(settingsPath(challengeId), "utf8"),
+    ) as Partial<ProofSettings>;
+    const proofType =
+      raw.proofType === "photo" || raw.proofType === "video"
+        ? raw.proofType
+        : "either";
+    return {
+      challengeId,
+      proofType,
+      publicToGroup: true,
+      creator: typeof raw.creator === "string" ? raw.creator : "",
+      updatedAt: Number(raw.updatedAt ?? 0),
+    };
+  } catch {
+    return defaultProofSettings(challengeId);
+  }
+}
+
+export async function saveProofSettings(
+  settings: ProofSettings,
+): Promise<void> {
+  await mkdir(storageDir(), { recursive: true });
+  await writeFile(settingsPath(settings.challengeId), JSON.stringify(settings));
+}
+
+// --- flags and dispute threshold ---------------------------------------
+// Off-chain flag record: participants flag a proof they think is
+// fake, reused, wrong or missing the code. When flags reach the
+// threshold the proof shows as disputed in the group feed. This is
+// a record and a signal only. A confirmed check-in is disputed
+// on-chain through the contract dispute call from the UI; this
+// backend flag never moves money or changes a check-in by itself.
+// The referee can uphold the proof here, which clears the flags.
+
+export function disputeThreshold(participantCount: number): number {
+  const n = Math.max(0, Math.floor(participantCount));
+  if (n <= 2) return 1;
+  return Math.min(10, Math.max(2, Math.ceil(n / 10)), n - 1);
+}
+
+export function isDisputed(flagCount: number, participantCount: number): boolean {
+  return flagCount > 0 && flagCount >= disputeThreshold(participantCount);
+}
+
+export async function readProofMetaOnly(
+  challengeId: string,
+  participant: string,
+  period: number,
+): Promise<ProofMeta | null> {
+  try {
+    return JSON.parse(
+      await readFile(
+        path.join(storageDir(), `${proofBase({ challengeId, participant, period })}.json`),
+        "utf8",
+      ),
+    ) as ProofMeta;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeProofMeta(meta: ProofMeta): Promise<void> {
+  await mkdir(storageDir(), { recursive: true });
+  await writeFile(
+    path.join(storageDir(), `${proofBase(meta)}.json`),
+    JSON.stringify(meta),
+  );
+}
+
+/**
+ * Shape sent to the group: checks, flag count, reason summary and
+ * disputed state, without naming who flagged.
+ */
+export function publicProofMeta(meta: ProofMeta, participantCount: number) {
+  const flags = meta.flags ?? [];
+  const flagReasons: Partial<Record<FlagReason, number>> = {};
+  for (const flag of flags) {
+    flagReasons[flag.reason] = (flagReasons[flag.reason] ?? 0) + 1;
+  }
+  return {
+    challengeId: meta.challengeId,
+    participant: meta.participant,
+    period: meta.period,
+    hash: meta.hash,
+    kind: meta.kind,
+    size: meta.size,
+    description: meta.description,
+    submittedAt: meta.submittedAt,
+    checks: meta.checks ?? null,
+    flagCount: flags.length,
+    flagReasons,
+    disputed: isDisputed(flags.length, participantCount),
+  };
+}
+
+// --- auto-checks: duplicate and on time --------------------------------
+
+export function findDuplicate(
+  existing: ProofMeta[],
+  candidate: { hash: string; participant: string; period: number },
+): { participant: string; period: number } | null {
+  for (const meta of existing) {
+    if (meta.hash !== candidate.hash) continue;
+    // Same wallet, same period is a re-upload of the same proof.
+    if (meta.participant === candidate.participant && meta.period === candidate.period)
+      continue;
+    return { participant: meta.participant, period: meta.period };
+  }
+  return null;
+}
+
+export function isOnTime(
+  challenge: Pick<ChainChallenge, "startTime" | "endTime" | "periodSecs">,
+  period: number,
+  nowSecs: number,
+): boolean {
+  if (!challenge.startTime || !challenge.periodSecs) {
+    return !challenge.endTime || nowSecs <= challenge.endTime;
+  }
+  const windowStart = challenge.startTime + period * challenge.periodSecs;
+  const windowEnd = windowStart + challenge.periodSecs;
+  return nowSecs >= windowStart && nowSecs < windowEnd;
+}
+
+// --- OCR code check ------------------------------------------------------
+// tesseract.js in the Node server runtime. The worker is created
+// once and reused; the English language file (about 5MB) downloads
+// on first use and caches in the proof storage dir, so on Railway
+// it persists on the volume. Every failure, timeout or missing
+// tool degrades to "unsure". OCR never rejects an upload.
+//
+// Video frames come from ffmpeg when it is on the server. The
+// Railway image is not guaranteed to ship ffmpeg, so when it is
+// missing video proof simply gets codeStatus "unsure" and the
+// group and referee judge it by eye, same as before this check.
+
+const OCR_TIMEOUT_MS = 20_000;
+const FFMPEG_TIMEOUT_MS = 8_000;
+
+// Letters OCR commonly swaps for digits, and the reverse.
+const OCR_DIGIT_CONFUSIONS: Record<string, string> = {
+  O: "0", Q: "0", D: "0",
+  I: "1", L: "1", "|": "1", "!": "1",
+  Z: "2",
+  A: "4",
+  S: "5",
+  $: "5",
+  "§": "5",
+  G: "6",
+  "¢": "6",
+  T: "7",
+  B: "8",
+};
+
+/** Pure matcher, exported for tests. */
+export function codeStatusFromOcrText(
+  text: string,
+  confidence: number,
+  expectedDigits: string,
+): CodeStatus {
+  const compact = text.toUpperCase().replace(/[^A-Z0-9|!$§¢]/g, "");
+  const mapped = [...compact]
+    .map((ch) => OCR_DIGIT_CONFUSIONS[ch] ?? ch)
+    .join("");
+  if (mapped.includes(expectedDigits)) return "found";
+  // Plenty of readable text and the code is not in it: not found.
+  // Little text or low confidence: we cannot tell either way.
+  if (compact.length >= 6 && confidence >= 40) return "not_found";
+  return "unsure";
+}
+
+type OcrWorker = {
+  recognize: (
+    image: Buffer,
+  ) => Promise<{ data: { text: string; confidence: number } }>;
+};
+
+let ocrWorkerPromise: Promise<OcrWorker> | null = null;
+
+function getOcrWorker(): Promise<OcrWorker> {
+  if (!ocrWorkerPromise) {
+    ocrWorkerPromise = (async () => {
+      const cachePath = path.join(storageDir(), ".tessdata");
+      await mkdir(cachePath, { recursive: true });
+      // Dynamic import keeps the OCR engine out of every route
+      // bundle and lets the server load it from node_modules.
+      const mod = (await import("tesseract.js")) as unknown as {
+        createWorker: (
+          lang: string,
+          oem: number,
+          options: Record<string, unknown>,
+        ) => Promise<OcrWorker>;
+        default?: {
+          createWorker: (
+            lang: string,
+            oem: number,
+            options: Record<string, unknown>,
+          ) => Promise<OcrWorker>;
+        };
+      };
+      const createWorker = mod.createWorker ?? mod.default?.createWorker;
+      if (!createWorker) throw new Error("OCR engine unavailable");
+      return createWorker("eng", 1, { cachePath, logger: () => {} });
+    })();
+    // A failed start (for example no network for the language
+    // file) should retry on the next upload, not stick forever.
+    ocrWorkerPromise.catch(() => {
+      ocrWorkerPromise = null;
+    });
+  }
+  return ocrWorkerPromise;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error("timeout")), ms),
+    ),
+  ]);
+}
+
+async function ocrImage(
+  png: Buffer,
+  expectedDigits: string,
+): Promise<{ status: CodeStatus; confidence?: number }> {
+  const worker = await getOcrWorker();
+  const { data } = await worker.recognize(png);
+  return {
+    status: codeStatusFromOcrText(data.text ?? "", data.confidence ?? 0, expectedDigits),
+    confidence: Math.round(data.confidence ?? 0),
+  };
+}
+
+async function preprocessForOcr(bytes: Uint8Array): Promise<Buffer> {
+  return sharp(Buffer.from(bytes), { failOn: "error" })
+    .rotate()
+    .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: false })
+    .grayscale()
+    .normalize()
+    .png()
+    .toBuffer();
+}
+
+function runTool(
+  cmd: string,
+  args: string[],
+  timeoutMs: number,
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "ignore"] });
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("timeout"));
+    }, timeoutMs);
+    child.stdout.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > 16 * 1024 * 1024) {
+        child.kill("SIGKILL");
+        reject(new Error("frame too large"));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0 && chunks.length) resolve(Buffer.concat(chunks));
+      else reject(new Error(`${cmd} exited ${code}`));
+    });
+  });
+}
+
+async function videoFrames(bytes: Uint8Array, kind: string): Promise<Buffer[]> {
+  const tmpFile = path.join(
+    os.tmpdir(),
+    `forfeit-proof-${randomUUID()}.${KIND_EXT[kind] ?? "mp4"}`,
+  );
+  try {
+    await writeFile(tmpFile, bytes);
+    let duration = 0;
+    try {
+      const probe = await runTool(
+        "ffprobe",
+        ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", tmpFile],
+        FFMPEG_TIMEOUT_MS,
+      );
+      duration = Number(probe.toString("utf8").trim()) || 0;
+    } catch {
+      duration = 0;
+    }
+    const seeks = [1];
+    if (duration > 4) seeks.push(Math.floor(duration / 2));
+    const frames: Buffer[] = [];
+    for (const seek of seeks) {
+      try {
+        const frame = await runTool(
+          "ffmpeg",
+          [
+            "-v", "error",
+            "-ss", String(seek),
+            "-i", tmpFile,
+            "-frames:v", "1",
+            "-f", "image2pipe",
+            "-vcodec", "png",
+            "pipe:1",
+          ],
+          FFMPEG_TIMEOUT_MS,
+        );
+        frames.push(frame);
+      } catch {
+        // One frame may fail on a short clip; try the next seek.
+      }
+    }
+    return frames;
+  } finally {
+    await rm(tmpFile, { force: true }).catch(() => {});
+  }
+}
+
+/**
+ * Check the daily code digits appear in the proof. Advisory only:
+ * any error, timeout, undecodable file or missing ffmpeg returns
+ * "unsure" and the upload still goes through.
+ */
+export async function checkCodeInProof(
+  bytes: Uint8Array,
+  kind: string,
+  challengeId: string,
+  period: number,
+): Promise<{ status: CodeStatus; confidence?: number }> {
+  const code = dailyCode(challengeId, period);
+  if (!code) return { status: "unsure" };
+  const expectedDigits = code.slice("FORFEIT-".length);
+  try {
+    return await withTimeout(
+      (async () => {
+        if (isVideoKind(kind)) {
+          const frames = await videoFrames(bytes, kind);
+          if (!frames.length) return { status: "unsure" as CodeStatus };
+          let best: { status: CodeStatus; confidence?: number } = {
+            status: "unsure",
+          };
+          for (const frame of frames) {
+            const result = await ocrImage(await preprocessForOcr(frame), expectedDigits);
+            if (result.status === "found") return result;
+            if (result.status === "not_found") best = result;
+            else if (best.status === "unsure") best = result;
+          }
+          return best;
+        }
+        return ocrImage(await preprocessForOcr(bytes), expectedDigits);
+      })(),
+      OCR_TIMEOUT_MS,
+    );
+  } catch {
+    return { status: "unsure" };
+  }
 }

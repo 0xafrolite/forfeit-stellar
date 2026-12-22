@@ -29,6 +29,8 @@ function readToken(address: string): string | null {
   }
 }
 
+export function hasCachedProofToken(address: string): boolean { return readToken(address) !== null; }
+
 async function apiError(res: Response, fallback: string): Promise<Error> {
   const body = (await res.json().catch(() => null)) as { error?: string } | null;
   return new Error(body?.error || fallback);
@@ -67,13 +69,36 @@ export async function ensureProofToken(wallet: ConnectedWallet): Promise<string>
   return token;
 }
 
+export type CodeStatusClient = "found" | "not_found" | "unsure";
+
+export interface ProofChecksClient {
+  codeStatus: CodeStatusClient;
+  codeHash: string;
+  onTime: boolean;
+  duplicate: boolean;
+  duplicateOf?: { participant: string; period: number };
+  ocrConfidence?: number;
+}
+
+export type ProofTypeSettingClient = "photo" | "video" | "either";
+
+export interface ProofSettingsClient {
+  challengeId: string;
+  proofType: ProofTypeSettingClient;
+  publicToGroup: true;
+  creator: string;
+  updatedAt: number;
+}
+
+export type FlagReasonClient = "fake" | "reused" | "wrong" | "code_missing";
+
 export async function uploadProofPhoto(args: {
   wallet: ConnectedWallet;
   challengeId: bigint;
   period: number;
   file: File;
   description: string;
-}): Promise<void> {
+}): Promise<{ checks: ProofChecksClient | null }> {
   const token = await ensureProofToken(args.wallet);
   const form = new FormData();
   form.set("file", args.file);
@@ -86,6 +111,10 @@ export async function uploadProofPhoto(args: {
     body: form,
   });
   if (!res.ok) throw await apiError(res, "Photo upload failed. Try again.");
+  const body = (await res.json().catch(() => null)) as
+    | { checks?: ProofChecksClient }
+    | null;
+  return { checks: body?.checks ?? null };
 }
 
 export interface ProofMetaClient {
@@ -95,6 +124,120 @@ export interface ProofMetaClient {
   hash: string;
   description: string;
   submittedAt: number;
+  checks?: ProofChecksClient | null;
+  flagCount?: number;
+  flagReasons?: Partial<Record<FlagReasonClient, number>>;
+  disputed?: boolean;
+}
+
+/** Daily code for a period, for example FORFEIT-4821. Group only. */
+export async function fetchDailyCode(
+  wallet: ConnectedWallet,
+  challengeId: bigint,
+  period: number,
+): Promise<string> {
+  const token = await ensureProofToken(wallet);
+  const params = new URLSearchParams({
+    challengeId: challengeId.toString(),
+    period: String(period),
+  });
+  const res = await fetch(`/api/proof/code?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw await apiError(res, "Could not load the daily code.");
+  const body = (await res.json()) as { code: string };
+  return body.code;
+}
+
+export async function fetchProofSettings(
+  wallet: ConnectedWallet,
+  challengeId: bigint,
+): Promise<ProofSettingsClient> {
+  const token = await ensureProofToken(wallet);
+  const res = await fetch(
+    `/api/proof/settings?challengeId=${encodeURIComponent(challengeId.toString())}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!res.ok) throw await apiError(res, "Could not load proof settings.");
+  const body = (await res.json()) as { settings: ProofSettingsClient };
+  return body.settings;
+}
+
+/** Creator only. The server checks the wallet against the chain. */
+export async function saveProofSettings(
+  wallet: ConnectedWallet,
+  challengeId: bigint,
+  proofType: ProofTypeSettingClient,
+): Promise<ProofSettingsClient> {
+  const token = await ensureProofToken(wallet);
+  const res = await fetch("/api/proof/settings", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ challengeId: challengeId.toString(), proofType }),
+  });
+  if (!res.ok) throw await apiError(res, "Could not save proof settings.");
+  const body = (await res.json()) as { settings: ProofSettingsClient };
+  return body.settings;
+}
+
+/**
+ * Flag another player's proof once, with a reason. This is the
+ * off-chain record; disputing a confirmed check-in on-chain is a
+ * separate contract call.
+ */
+export async function flagProof(
+  wallet: ConnectedWallet,
+  challengeId: bigint,
+  participant: string,
+  period: number,
+  reason: FlagReasonClient,
+): Promise<{ flagCount: number; disputed: boolean; threshold: number }> {
+  const token = await ensureProofToken(wallet);
+  const res = await fetch("/api/proof/flag", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      challengeId: challengeId.toString(),
+      participant,
+      period,
+      reason,
+    }),
+  });
+  if (!res.ok) throw await apiError(res, "Could not flag that proof.");
+  return (await res.json()) as {
+    flagCount: number;
+    disputed: boolean;
+    threshold: number;
+  };
+}
+
+/** Referee only: uphold the proof and clear its flags. */
+export async function resolveProofFlags(
+  wallet: ConnectedWallet,
+  challengeId: bigint,
+  participant: string,
+  period: number,
+): Promise<void> {
+  const token = await ensureProofToken(wallet);
+  const res = await fetch("/api/proof/flag/resolve", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      challengeId: challengeId.toString(),
+      participant,
+      period,
+    }),
+  });
+  if (!res.ok) throw await apiError(res, "Could not clear those flags.");
 }
 
 export async function fetchProofMeta(

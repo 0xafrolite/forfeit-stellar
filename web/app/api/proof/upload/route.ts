@@ -2,16 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   chainChallenge,
   chainCheckinHash,
+  checkCodeInProof,
   cleanupExpired,
+  dailyCodeHash,
+  findDuplicate,
+  isDisputed,
+  isOnTime,
   isVideoKind,
+  listProofMeta,
   MAX_PHOTO_BYTES,
   MAX_VIDEO_BYTES,
   proofImageDecodable,
   rateLimited,
+  readProofSettings,
   saveProof,
   sha256Hex,
   sniffKind,
   verifyToken,
+  type ProofChecks,
 } from "../../../../lib/proofServer";
 import { cleanText, isValidStellarAddress } from "../../../../lib/validate";
 
@@ -85,7 +93,43 @@ export async function POST(req: NextRequest) {
       { status: 409 },
     );
   }
+  // The creator may have set photo only or video only proof.
+  const settings = await readProofSettings(challengeIdRaw);
+  if (settings.proofType === "photo" && isVideoKind(kind)) {
+    return NextResponse.json(
+      { error: "This challenge takes photo proof only. Upload a photo." },
+      { status: 400 },
+    );
+  }
+  if (settings.proofType === "video" && !isVideoKind(kind)) {
+    return NextResponse.json(
+      { error: "This challenge takes video proof only. Upload a video." },
+      { status: 400 },
+    );
+  }
   await cleanupExpired();
+  // Advisory legitimacy checks. None of them reject the upload:
+  // duplicate file in this challenge, uploaded inside its period
+  // window, and the daily code readable in the proof by OCR.
+  const nowSecs = Math.floor(Date.now() / 1000);
+  const existing = await listProofMeta(challengeIdRaw);
+  const duplicateOf = findDuplicate(existing, { hash, participant, period });
+  const codeCheck = await checkCodeInProof(bytes, kind, challengeIdRaw, period);
+  const checks: ProofChecks = {
+    codeStatus: codeCheck.status,
+    codeHash: dailyCodeHash(challengeIdRaw, period),
+    onTime: isOnTime(challenge, period, nowSecs),
+    duplicate: Boolean(duplicateOf),
+    ...(duplicateOf ? { duplicateOf } : {}),
+    ...(codeCheck.confidence !== undefined
+      ? { ocrConfidence: codeCheck.confidence }
+      : {}),
+  };
+  // A re-upload of the same check-in keeps its flags.
+  const prior = existing.find(
+    (meta) => meta.participant === participant && meta.period === period,
+  );
+  const flags = prior?.flags ?? [];
   await saveProof(
     {
       challengeId: challengeIdRaw,
@@ -95,10 +139,14 @@ export async function POST(req: NextRequest) {
       kind,
       size: bytes.length,
       description,
-      submittedAt: Math.floor(Date.now() / 1000),
+      submittedAt: nowSecs,
       challengeEndTime: challenge.endTime,
+      checks,
+      flags,
+      flagCount: flags.length,
+      disputed: isDisputed(flags.length, challenge.participantCount),
     },
     bytes,
   );
-  return NextResponse.json({ ok: true, hash });
+  return NextResponse.json({ ok: true, hash, checks });
 }

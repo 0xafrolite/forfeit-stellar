@@ -10,7 +10,11 @@ _Last updated: 22 Dec 2026, scale round (no participant cap, pull claims). Testn
 - Pushes are snapshot commits via the GitHub connector; local git history is
   also kept in this directory.
 
-## Stellar testnet, scale deploy (22 Dec 2026, current)
+## Stellar testnet, proof legitimacy deploy (22 Dec 2026, current)
+
+Daily code OCR checks, group proof feed, flagging with on-chain dispute reopen, proof type setting. Contract tests 42/42, proof check tests 39/39, E2E all scenarios pass including dispute scenario l (15 assertions). WASM 38,192 bytes.
+
+## Stellar testnet, scale deploy (22 Dec 2026, superseded)
 
 Founder decision: no participant cap, viral challenges must work.
 Contract redesigned so settle and cancel are O(1) in participant count:
@@ -22,8 +26,8 @@ for `get_participants_page` reads. Creator-chosen single referee stays,
 creator can participate, referee cannot join. Referee alt-wallet
 exploit is an open problem documented in `SECURITY.md`.
 
-- Contract: `CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX`
-  https://stellar.expert/explorer/testnet/contract/CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX
+- Contract: `CCW3XPV33HXSCXDM2YW4FHNT6K5JQKXCPPUEZWX6YMIESGFTPRPMALXQ`
+  https://stellar.expert/explorer/testnet/contract/CCW3XPV33HXSCXDM2YW4FHNT6K5JQKXCPPUEZWX6YMIESGFTPRPMALXQ
 - Owner: `GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J` (reused)
 - Charity pool wallet: `GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M` (reused, footer unchanged)
 - WASM: 32,159 bytes, sha256 `e74160bd2421431954ada0e033d0d9ba528159a0c0e414cb13359bdc1da26694`

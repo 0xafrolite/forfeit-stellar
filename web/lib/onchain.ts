@@ -7,7 +7,7 @@
 // transactions below, which belong to the deployment they were made
 // on). All live reads and writes derive from here.
 export const TESTNET_CONTRACT =
-  "CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX";
+  "CCW3XPV33HXSCXDM2YW4FHNT6K5JQKXCPPUEZWX6YMIESGFTPRPMALXQ";
 
 const explorer = (kind: "contract" | "tx" | "account", id: string) =>
   `https://stellar.expert/explorer/testnet/${kind}/${id}`;

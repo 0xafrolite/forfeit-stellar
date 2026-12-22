@@ -6,6 +6,7 @@ import type { Challenge, SettlementMode } from "../../lib/forfeit";
 import { formatXlmExact, xlmToStroops } from "../../lib/forfeit";
 import { LIVE_CREATED_KEY } from "../../components/LiveChallengeList";
 import { createLiveChallenge, explorerTx, LiveError } from "../../lib/live";
+import { saveProofSettings, type ProofTypeSettingClient } from "../../lib/proofClient";
 import { useChallenges } from "../../lib/store";
 import {
   defaultStart,
@@ -64,6 +65,7 @@ export default function CreatePage() {
   const [refereeName, setRefereeName] = useState("");
   const [refereeAddress, setRefereeAddress] = useState("");
   const [mode, setMode] = useState<SettlementMode>("split");
+  const [proofType, setProofType] = useState<ProofTypeSettingClient>("either");
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState("");
@@ -199,6 +201,12 @@ export default function CreatePage() {
         return;
       }
       setCreated({ id: result.id.toString(), hash: result.hash });
+      try {
+        await saveProofSettings(wallet, result.id, proofType);
+      } catch {
+        // Challenge exists on-chain. Proof type stays either until
+        // the creator saves it again; do not block the invite page.
+      }
       // Remember it in this browser so the Challenges page shows it
       // at the top under Latest straight away, even before the
       // cached chain list catches up. The list dedupes by number.
@@ -338,6 +346,7 @@ export default function CreatePage() {
                   setStake(preset.stake);
                   setDuration(preset.duration);
                   setRequired(preset.required);
+                  if (preset.label.includes("Gym")) setProofType("video");
                   setErrors({});
                 }}
               >
@@ -522,7 +531,29 @@ export default function CreatePage() {
           )}
 
           {live && (
-          <div className="field">
+            <div className="field">
+              <span id="proof-type-label" className="field-label">Proof type</span>
+              <div className="radio-row" role="radiogroup" aria-labelledby="proof-type-label">
+                {([
+                  ["either", "Photo or video"],
+                  ["photo", "Photo only"],
+                  ["video", "Video only (physical challenges)"],
+                ] as [ProofTypeSettingClient, string][]).map(([value, label]) => (
+                  <label key={value} className="radio-card">
+                    <input type="radio" name="proofType" checked={proofType === value} onChange={() => setProofType(value)} />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="hint">
+                Every proof must show the daily code. Everyone in the
+                challenge group can see proof and flag fake proof.
+                Photo up to 5MB, video up to 20MB.
+              </p>
+            </div>
+          )}
+          {live && (
+            <div className="field">
             <label htmlFor="refereeAddress">
               Referee wallet address
             </label>
@@ -625,7 +656,7 @@ export default function CreatePage() {
               starts. Charity money always goes to the Forfeit charity pool, one
               public wallet that anyone can track. It is shown in the footer
               of this site. Nobody creating or joining a challenge can change
-              where it goes. Proof photos are only shared with the referee
+              where it goes. Proof is shared with everyone in the challenge group
               and group, and delete 24 hours after the challenge ends.
             </p>
           </div>

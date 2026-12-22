@@ -9,7 +9,7 @@ This is an internal review by the build team. It is not an external audit
 and must not be described as one.
 
 Current testnet contract:
-`CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX`
+`CCW3XPV33HXSCXDM2YW4FHNT6K5JQKXCPPUEZWX6YMIESGFTPRPMALXQ`
 Owner: `GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J`
 Charity pool wallet: `GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M`
 Asset fixed at deploy: native XLM SAC
@@ -189,3 +189,18 @@ sharp; the stored original and its on-chain fingerprint are
 unchanged. Undecodable still images are rejected at upload, and
 the client decode-checks fetched previews so failures show a
 plain retry message instead of a broken image.
+
+## Proof legitimacy controls (22 Dec 2026)
+
+Daily code OCR is an advisory signal, not a verdict: tesseract.js reads
+printed codes well, handwritten codes worse, video frames need ffmpeg
+on the server or the result is Code unsure. Uploads are never rejected
+solely on OCR. Duplicate hash, late upload and flag counts are shown to
+the group and referee. Flagging a confirmed check-in is on-chain:
+one flag per participant wallet per proof, threshold 1 for 2 or fewer
+players else min(10, max(2, 10 percent)) capped at players minus 1.
+At threshold the check-in reopens as Disputed, finisher counters roll
+back, settlement grace applies, referee uphold restores it and is
+final, overturn rejects it. Creator-chosen referee alt-wallet risk is
+reduced by public group proof and dispute reopen, not eliminated: a
+referee can still uphold fake proof, visible to the whole group.

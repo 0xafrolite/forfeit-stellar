@@ -500,3 +500,20 @@ table.payouts tr.total td{font-weight:var(--weight-black);border-top:2px solid v
   .proof-lightbox{padding:var(--s3)}
   .proof-lightbox-media{max-width:96vw;max-height:82dvh;object-fit:contain}
 }
+
+.daily-code-card{display:flex;gap:var(--s3);align-items:center;justify-content:space-between;border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--s3);margin-bottom:var(--s3);background:var(--surface-muted)}
+.proof-badges{display:flex;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s1)}
+.proof-badge{font-size:var(--text-caption);padding:2px 8px}
+.proof-badge.ok{background:#e3f2e7;color:#0d6e3f}
+.proof-badge.warn{background:#fdf0d5;color:#8a5a00}
+.proof-flag-controls{display:flex;gap:var(--s2);align-items:center}
+.proof-flag-controls select{min-height:40px;border:1px solid var(--border);border-radius:var(--radius-sm);padding:0 var(--s2);background:var(--surface);color:var(--text)}
+@media (max-width:640px){.proof-flag-controls{grid-column:1/-1}.proof-flag-controls select{flex:1}.daily-code-card{align-items:flex-start}}
+
+html,body{overflow-x:clip;max-width:100%}
+.proof-review-main{min-width:0;overflow:hidden}
+.proof-review-card{min-width:0}
+.proof-fingerprint .hash{overflow-wrap:anywhere;word-break:break-all;white-space:normal}
+.hash{overflow-wrap:anywhere}
+h1,h2,h3,.pending-who{min-width:0;overflow-wrap:anywhere}
+.proof-placeholder{font-size:var(--text-caption);text-align:center;padding:var(--s1);line-height:1.2}

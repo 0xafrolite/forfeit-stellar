@@ -12,7 +12,7 @@ target submission 28 Dec). Standalone project.
 
 > ⚠️ **No real money.** The web demo is simulated locally. The contract is
 > proven live on Stellar testnet (valueless XLM), contract
-> `CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX`, full loop
+> `CCW3XPV33HXSCXDM2YW4FHNT6K5JQKXCPPUEZWX6YMIESGFTPRPMALXQ`, full loop
 > settled 22 Dec 2026 (see `DEPLOYMENT.md`). No mainnet until it is fully
 > functional and reviewed.
 
@@ -38,7 +38,7 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 - [x] GitHub repo live: https://github.com/Okiki3/forfeit-stellar
   (first snapshot push `c8221f85`, 22 Dec)
 - [x] **Full loop proven live on testnet** (22 Dec): current contract
-  `CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX` (scale
+  `CCW3XPV33HXSCXDM2YW4FHNT6K5JQKXCPPUEZWX6YMIESGFTPRPMALXQ` (scale
   deploy, E2E scenarios in `scripts/e2e-results.json`). Earlier
   testnet deploys proved the 4 x 20 XLM loop and are recorded as history
   in `DEPLOYMENT.md`. Testnet rent makes WASM uploads quote far above the
@@ -455,7 +455,7 @@ testnet-only, valueless).
 
 ## Deployment
 
-- **Stellar testnet contract:** `CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX` (live 22 Dec 2026, full loop settled, see `DEPLOYMENT.md`)
+- **Stellar testnet contract:** `CCW3XPV33HXSCXDM2YW4FHNT6K5JQKXCPPUEZWX6YMIESGFTPRPMALXQ` (live 22 Dec 2026, full loop settled, see `DEPLOYMENT.md`)
 - **Charity pool wallet (testnet):** `GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M`
   https://stellar.expert/explorer/testnet/account/GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M
 - **Contract owner (testnet):** `GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J`
@@ -467,7 +467,7 @@ event on-chain, then update `CHARITY_WALLET` in `web/lib/onchain.ts` and
 push so the footer shows the new wallet:
 
 ```bash
-stellar contract invoke --id CDFLS7Z3XI5UUSOINUTGKPW4QZC62Q2FYG7VWFYX5R5EVXQNTT5IOOOX \
+stellar contract invoke --id CCW3XPV33HXSCXDM2YW4FHNT6K5JQKXCPPUEZWX6YMIESGFTPRPMALXQ \
   --source-account <owner-key> --network testnet \
   -- set_charity_wallet --new_wallet <YOUR_WALLET_ADDRESS>
 ```
@@ -493,3 +493,27 @@ the contract.
 ## License
 
 MIT (hackathon open-source submission).
+
+## Proof legitimacy (22 Dec 2026)
+
+- Daily code: each live check-in period has a code like FORFEIT-4821,
+  derived server side with HMAC and only shown to the challenge group
+  for the current period. Show it on paper or a screen in the proof.
+- Auto-checks on upload: OCR reads the code from photo or video frames
+  (tesseract.js, advisory only, never auto-rejects), on-time window,
+  duplicate file across players or days. Badges show in the group feed
+  and referee queue: Code found, Code not found, Code unsure, On time,
+  Duplicate warning. Handwritten codes read worse than printed text.
+- Group proof feed: everyone in the challenge sees everyone proof,
+  paginated 10 at a time with search, tap to view or play. Proof
+  deletes 24 hours after the challenge ends.
+- Flagging: any participant can flag proof once with a reason. Threshold
+  is 1 flag for 2 or fewer players, else min(10, max(2, 10 percent of
+  players)). At threshold an accepted check-in reopens on-chain as
+  Disputed, settlement waits, and the referee must uphold or overturn.
+  Overturn rejects it and the player can resubmit in the same period.
+  Uphold is final for that proof.
+- Proof type: creator picks photo, video, or either at creation.
+  Physical challenges should use video. Photo max 5MB, video max 20MB.
+- Contract tests 42/42. Proof check tests 39/39. Testnet E2E all
+  scenarios pass including dispute reopen and uphold.

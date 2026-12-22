@@ -96,8 +96,9 @@ export interface LiveParticipant {
 }
 
 export interface LiveCheckin {
-  status: "pending" | "confirmed" | "rejected";
+  status: "pending" | "confirmed" | "rejected" | "disputed";
   proofHashHex: string;
+  disputeFlags: number;
 }
 
 export class LiveError extends Error {}
@@ -461,14 +462,16 @@ export async function fetchCheckin(
       ? "confirmed"
       : statusRaw === 2 || (statusRaw as { tag?: string })?.tag === "Rejected"
         ? "rejected"
-        : "pending";
+        : statusRaw === 3 || (statusRaw as { tag?: string })?.tag === "Disputed"
+          ? "disputed"
+          : "pending";
   const hashBytes = raw.proof_hash as Uint8Array | undefined;
   const proofHashHex = hashBytes
     ? Array.from(hashBytes)
         .map((b) => b.toString(16).padStart(2, "0"))
         .join("")
     : "";
-  return { status, proofHashHex };
+  return { status, proofHashHex, disputeFlags: Number(raw.dispute_flags ?? 0) };
 }
 
 /** Testnet XLM balance in stroops, or null if the account is unfunded. */
@@ -749,6 +752,20 @@ export const rejectLiveCheckin = (
     from: referee,
     fn: "reject_checkin",
     args: [u64(id), addr(participant), u32(period)],
+    ...hooks,
+  });
+
+export const disputeLiveCheckin = (
+  id: bigint,
+  disputer: string,
+  participant: string,
+  period: number,
+  hooks?: Hooks,
+) =>
+  sendContractCall({
+    from: disputer,
+    fn: "dispute_checkin",
+    args: [u64(id), addr(participant), u32(period), addr(disputer)],
     ...hooks,
   });
 

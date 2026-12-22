@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   canViewProof,
   cleanupExpired,
+  disputeThreshold,
   listProofMeta,
+  publicProofMeta,
+  readProofSettings,
   verifyToken,
 } from "../../../../lib/proofServer";
 
@@ -27,6 +30,14 @@ export async function GET(req: NextRequest) {
       { status: 403 },
     );
   }
-  const proofs = await listProofMeta(challengeIdRaw);
-  return NextResponse.json({ proofs });
+  const [proofs, settings] = await Promise.all([
+    listProofMeta(challengeIdRaw),
+    readProofSettings(challengeIdRaw),
+  ]);
+  return NextResponse.json({
+    proofs: proofs.map((meta) => publicProofMeta(meta, allowed.participantCount)),
+    settings,
+    participantCount: allowed.participantCount,
+    disputeThreshold: disputeThreshold(allowed.participantCount),
+  });
 }
