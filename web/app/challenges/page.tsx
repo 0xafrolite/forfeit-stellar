@@ -116,10 +116,8 @@ export default function ChallengesPage() {
 
       <LiveChallengeList />
 
-      <h2 className="u-mt-8">Demo challenges</h2>
-      <p className="hint">
-        Free, in this browser, no wallet and no real money.
-      </p>
+      <h2 className="list-heading">Demo challenges</h2>
+      <p className="hint list-hint">Free demo. No wallet, no real money.</p>
       <div className="tab-row" role="tablist" aria-label="Challenge status">
         {TABS.map((t) => (
           <button
@@ -150,7 +148,7 @@ export default function ChallengesPage() {
           </Link>
         </div>
       ) : (
-        <div className="challenge-grid u-mt-6" role="tabpanel" aria-label={`${activeTab.label} challenges`}>
+        <div className="challenge-grid challenge-list" role="tabpanel" aria-label={`${activeTab.label} challenges`}>
           {visible.map((c) => (
             <ChallengeCard key={c.id} c={c} now={now} />
           ))}

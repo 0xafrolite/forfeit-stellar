@@ -23,6 +23,11 @@ the living handoff, update it at every milestone so anyone (human or agent) can
 continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 
 ### Done
+- [x] Compact challenge cards (22 Dec founder feedback): live, demo and
+  landing preview cards cut from about 340px to about 130px on mobile.
+  One badge row, clamped title, one meta line, one inline stats row.
+  Referee and exact dates moved to detail pages. Compact list heading,
+  tabs and sort/search controls.
 - [x] Product spec + architecture: [`FORFEIT_OVERVIEW_ARCHITECTURE.md`](./FORFEIT_OVERVIEW_ARCHITECTURE.md)
 - [x] Demo participant renamed to Afrolite; founder real name removed from repo and site
 - [x] Toolchain: rustc 1.100.1 + stellar CLI 30.1.0 (`~/.cargo/bin`), soroban-sdk 30.1.0

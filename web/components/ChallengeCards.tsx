@@ -4,8 +4,8 @@ import Link from "next/link";
 import type { Challenge } from "../lib/forfeit";
 import { formatXlmApprox, formatXlmExact, potStroops } from "../lib/forfeit";
 import { useChallenges } from "../lib/store";
-import { endAtOf, formatExact, groupOf, startAtOf, timingLine } from "../lib/time";
-import { AvatarStack, StreakFlame } from "./ui";
+import { groupOf, timingLine } from "../lib/time";
+import { AvatarStack } from "./ui";
 
 export function statusBadge(c: Challenge, now: Date = new Date()) {
   const group = groupOf(c, now);
@@ -14,12 +14,12 @@ export function statusBadge(c: Challenge, now: Date = new Date()) {
     return c.status === "settled" ? (
       <span className="pill pill-finished">Ended, winners claim their payout</span>
     ) : (
-      <span className="pill pill-live">Ended, ready to finalize payouts</span>
+      <span className="pill pill-live">Ended</span>
     );
   }
   return (
     <span className="pill pill-live">
-      Active, day {Math.min(Math.max(c.currentDay, 1), c.durationDays)} of {c.durationDays}
+      Active · day {Math.min(Math.max(c.currentDay, 1), c.durationDays)}/{c.durationDays}
     </span>
   );
 }
@@ -44,8 +44,6 @@ export function ChallengeCard({
   const pending = c.checkins.filter((ci) => ci.status === "pending").length;
   const failed = c.participants.filter((p) => p.status === "failed").length;
   const group = groupOf(c, now);
-  const start = startAtOf(c);
-  const end = endAtOf(c);
   const leader = [...c.participants]
     .filter((p) => p.status !== "failed")
     .sort(
@@ -61,72 +59,39 @@ export function ChallengeCard({
     >
       <div className="card-topline">
         {statusBadge(c, now)}
-        <span className="pill">{c.isDemo ? "Demo" : "Demo, yours"}</span>
-        <span className="pill">{c.mode === "split" ? "Winners split the pot" : "Losers pay charity"}</span>
+        <span className="pill">{c.mode === "split" ? "Split pot" : "Charity"}</span>
         {pending > 0 && <span className="pill pill-pending">{pending} proof waiting</span>}
+        <span className="card-live-id">{c.isDemo ? "Demo" : "Demo, yours"}</span>
       </div>
       <h3>{c.title}</h3>
-      <p className="card-goal">{c.goal}</p>
       <p className="card-timing">
         <strong>{timingLine(c, now)}</strong>
-        {start && group === "upcoming" ? (
-          <span> · {formatExact(start)} · joining open</span>
-        ) : end && group === "active" ? (
-          <span> · ends {formatExact(end)} · joining closed</span>
-        ) : end && group === "ended" ? (
-          <span> · {formatExact(end)}</span>
-        ) : null}
+        <span>
+          {group === "upcoming" ? " · joining open" : group === "active" ? " · joining closed" : ""}
+          {" · "}
+          {c.durationDays} days
+        </span>
       </p>
-
-      <div className="pot-row">
-        <div>
-          <div className="stat-label">Pot</div>
-          <div className="stat-value card-pot" title={`${formatXlmExact(pot)} XLM exactly`}>
-            {formatXlmApprox(pot)} <span className="unit">XLM</span>
-          </div>
-        </div>
-        <div>
-          <div className="stat-label">Stake each</div>
-          <div className="stat-value card-pot">
-            {formatXlmExact(BigInt(c.stakeStroops))} <span className="unit">XLM</span>
-          </div>
-        </div>
-        <div>
-          <div className="stat-label">Players</div>
-          <div className="card-crew">
-            <AvatarStack participants={c.participants} />
-            <span>
-              {c.participants.length === 0
-                ? "Nobody yet"
-                : `${c.participants.length}${failed > 0 ? ` · ${failed} out` : ""}`}
-            </span>
-          </div>
-        </div>
+      <div className="card-stats">
+        <span title={`${formatXlmExact(pot)} XLM exactly`}>
+          <span className="card-stat-label">Pot</span>{" "}
+          <strong>{formatXlmApprox(pot)} XLM</strong>
+        </span>
+        <span>
+          <span className="card-stat-label">Stake</span>{" "}
+          <strong>{formatXlmExact(BigInt(c.stakeStroops))}</strong>
+        </span>
+        <span className="card-players">
+          <AvatarStack participants={c.participants} />
+          <strong>{c.participants.length}{failed > 0 ? ` · ${failed} out` : ""}</strong>
+        </span>
       </div>
-
-      <div
-        className="pot-bar"
-        role="img"
-        aria-label={`Challenge progress ${progressPct(c, now)} percent`}
-      >
-        <span style={{ width: `${progressPct(c, now)}%` }} />
-      </div>
-      <p className="card-footline">
-        {leader && group === "active" ? (
-          <>
-            Leading: <strong>{leader.name}</strong> <StreakFlame participant={leader} />
-            {" · "}
-          </>
-        ) : null}
-        Referee (demo): {c.refereeName}
-      </p>
-      {featured && (
-        <p>
-          One friend already slept in and lost their money. Two people are
-          waiting for the referee to check their proof.{" "}
-          <strong className="strong-link">Try the demo →</strong>
-        </p>
+      {group === "active" && (
+        <div className="pot-bar card-progress" role="img" aria-label={`Challenge progress ${progressPct(c, now)} percent`}>
+          <span style={{ width: `${progressPct(c, now)}%` }} />
+        </div>
       )}
+      {featured && <p className="card-featured-note">Try the demo, no wallet needed. <strong className="strong-link">Open →</strong></p>}
     </Link>
   );
 }

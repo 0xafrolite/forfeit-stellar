@@ -517,3 +517,39 @@ html,body{overflow-x:clip;max-width:100%}
 .hash{overflow-wrap:anywhere}
 h1,h2,h3,.pending-who{min-width:0;overflow-wrap:anywhere}
 .proof-placeholder{font-size:var(--text-caption);text-align:center;padding:var(--s1);line-height:1.2}
+
+/* Compact challenge cards, founder feedback 22 Dec: mobile list must
+   scan fast. One badge row, clamped title, one meta line, one stats
+   row. Referee and exact dates live on the detail page. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.challenge-card{padding:var(--s4);min-width:0}
+.challenge-card h3{font-size:var(--text-h3);line-height:var(--leading-h3);font-weight:var(--weight-black);margin:var(--s2) 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.challenge-card .card-topline{align-items:center;gap:var(--s1);flex-wrap:nowrap;overflow:hidden}
+.challenge-card .pill{padding:2px var(--s2);white-space:nowrap}
+.card-live-id{margin-left:auto;color:var(--text-2);font-size:var(--text-caption);line-height:var(--leading-caption);font-weight:var(--weight-bold);white-space:nowrap}
+.challenge-card .card-timing{margin:var(--s1) 0 0;font-size:var(--text-small);line-height:var(--leading-small);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-stats{display:flex;align-items:center;gap:var(--s4);margin-top:var(--s2);font-size:var(--text-small);line-height:var(--leading-small);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.card-stats strong{font-size:var(--text-body);font-weight:var(--weight-black)}
+.card-stat-label{color:var(--text-2);font-size:var(--text-caption);line-height:var(--leading-caption);text-transform:uppercase;letter-spacing:var(--tracking-wide);font-weight:var(--weight-bold)}
+.card-players{display:inline-flex;align-items:center;gap:var(--s2);min-width:0}
+.card-progress{height:4px;margin:var(--s2) 0 0}
+.card-featured-note{margin-top:var(--s2)!important;font-size:var(--text-small);line-height:var(--leading-small);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.challenge-grid{gap:var(--s3)}
+.challenge-list{margin-top:var(--s3)}
+.list-heading{font-size:var(--text-h3);line-height:var(--leading-h3);font-weight:var(--weight-black);margin:var(--s6) 0 var(--s1)}
+.list-hint{margin:0}
+.list-controls{display:flex;gap:var(--s2);align-items:center;margin-top:var(--s3)}
+.list-controls .field{gap:0}
+.list-controls select,.list-controls input{min-height:44px;padding:var(--s2) var(--s3)}
+.list-controls .field:first-child{flex:0 0 128px}
+.list-controls .field:nth-child(2){flex:1;min-width:0}
+.list-refresh{min-height:44px;flex:none}
+.tab-row{gap:var(--s1);margin-top:var(--s3);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.tab-row::-webkit-scrollbar{display:none}
+.tab-pill{min-height:40px;padding:var(--s1) var(--s3);font-size:var(--text-small);white-space:nowrap;flex:none}
+@media (max-width:640px){
+  .challenge-card{padding:14px}
+  .card-stats{gap:var(--s3)}
+  .list-controls .field:first-child{flex-basis:112px}
+  .list-refresh{padding:var(--s2) var(--s3)}
+}

@@ -58,6 +58,11 @@ Radius: 8 small, 12 inputs and cells, 16 cards and panels, 24 hero card,
   bold, hint in small secondary text, error in small danger text, focus
   ring is primary border plus soft green shadow.
 - Cards and panels: white surface, 1px border, 16px radius, 24px padding.
+- Challenge list cards are compact (founder feedback 22 Dec): 16px padding
+  desktop, 14px mobile, one small badge row, title clamped to two lines,
+  one meta line, one inline stats row (pot, stake, players). No giant
+  stat columns, no referee or exact date on the card; those live on the
+  detail page. Target about 120 to 140px tall on mobile.
 - Pills: caption size, pill radius, soft tint backgrounds only.
 - Avatars: 32, 40, 56px. Streak cells 40px, 36px on mobile.
 - Header: sticky, 72px desktop and 64px mobile height, blurred

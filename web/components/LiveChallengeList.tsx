@@ -12,7 +12,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatXlmApprox, formatXlmExact } from "../lib/forfeit";
-import { formatExact, relativeDistance } from "../lib/time";
+import { relativeDistance } from "../lib/time";
 
 type Group = "all" | "active" | "upcoming" | "ended";
 type Sort = "latest" | "trending" | "ending";
@@ -72,14 +72,14 @@ function timingText(item: LiveItem, now: Date): string {
   const start = new Date(item.startTime * 1000);
   const end = new Date(item.endTime * 1000);
   if (item.group === "upcoming") {
-    return `Starts ${relativeDistance(start, now)} · ${formatExact(start)} · joining open`;
+    return `Starts ${relativeDistance(start, now)} · joining open`;
   }
   if (item.group === "ended") {
     return item.status === "cancelled"
       ? "Cancelled before it started"
-      : `Ended ${relativeDistance(end, now)} · ${formatExact(end)}`;
+      : `Ended ${relativeDistance(end, now)}`;
   }
-  return `Started ${relativeDistance(start, now)}, ends ${relativeDistance(end, now)} · joining closed`;
+  return `Ends ${relativeDistance(end, now)} · joining closed`;
 }
 
 function readOptimistic(): LiveItem[] {
@@ -167,14 +167,10 @@ export default function LiveChallengeList() {
 
   return (
     <section aria-labelledby="live-challenges-heading">
-      <h2 id="live-challenges-heading" className="u-mt-8">
+      <h2 id="live-challenges-heading" className="list-heading">
         Live challenges
       </h2>
-      <p className="hint">
-        Real challenges on Stellar testnet, newest first. Test money
-        only, no real value. Tap one to open it, join before it starts,
-        or send the link to friends.
-      </p>
+      <p className="hint list-hint">Live on testnet. Test money only. Join before it starts.</p>
 
       <div className="tab-row" role="tablist" aria-label="Live challenge status">
         {GROUPS.map((g) => (
@@ -202,9 +198,9 @@ export default function LiveChallengeList() {
         ))}
       </div>
 
-      <div className="inline-form u-mt-4">
+      <div className="list-controls">
         <div className="field">
-          <label htmlFor="live-sort">Sort by</label>
+          <label className="sr-only" htmlFor="live-sort">Sort by</label>
           <select
             id="live-sort"
             value={sort}
@@ -221,7 +217,7 @@ export default function LiveChallengeList() {
           </select>
         </div>
         <div className="field">
-          <label htmlFor="live-search">Search live challenges</label>
+          <label className="sr-only" htmlFor="live-search">Search live challenges</label>
           <input
             id="live-search"
             value={query}
@@ -232,25 +228,18 @@ export default function LiveChallengeList() {
               setQuery(e.target.value);
               setPage(1);
             }}
-            placeholder="Title, challenge number or referee wallet"
+            placeholder="Search title or number"
           />
         </div>
         <button
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-secondary btn-small list-refresh"
           onClick={() => void load(true)}
           disabled={loading}
         >
           {loading ? "Loading..." : "Refresh"}
         </button>
       </div>
-      <p className="hint u-mt-4">
-        {sort === "trending"
-          ? "Trending ranks challenges by players in, proof waiting for the referee, and pot size."
-          : sort === "ending"
-            ? "Ending soon puts the challenge that finishes next first."
-            : "Latest puts the newest challenge first, so one you just created sits at the top."}
-      </p>
 
       {error && (
         <p className="field-error u-mt-4" role="alert">
@@ -276,11 +265,10 @@ export default function LiveChallengeList() {
           </Link>
         </div>
       ) : (
-        <div className="challenge-grid u-mt-6">
+        <div className="challenge-grid challenge-list">
           {items.map((item) => (
             <Link key={item.id} href={`/live/${item.id}`} className="card challenge-card">
               <div className="card-topline">
-                <span className="pill pill-live">Live · #{item.id}</span>
                 <span
                   className={`pill${
                     item.group === "upcoming"
@@ -298,48 +286,31 @@ export default function LiveChallengeList() {
                         : "Ended"
                       : "Active"}
                 </span>
-                <span className="pill">
-                  {item.mode === "split" ? "Winners split the pot" : "Losers pay charity"}
-                </span>
+                <span className="pill">{item.mode === "split" ? "Split pot" : "Charity"}</span>
                 {item.pendingCheckins > 0 && (
-                  <span className="pill pill-pending">
-                    {item.pendingCheckins} proof waiting
-                  </span>
+                  <span className="pill pill-pending">{item.pendingCheckins} proof waiting</span>
                 )}
+                <span className="card-live-id">Live #{item.id}</span>
               </div>
               <h3>{item.title}</h3>
               <p className="card-timing">
                 <strong>{timingText(item, now)}</strong>
+                <span> · {item.requiredCheckins} check-ins</span>
               </p>
-              <div className="pot-row">
-                <div>
-                  <div className="stat-label">Pot</div>
-                  <div
-                    className="stat-value card-pot"
-                    title={`${formatXlmExact(BigInt(item.potStroops))} XLM exactly`}
-                  >
-                    {formatXlmApprox(BigInt(item.potStroops))}{" "}
-                    <span className="unit">XLM</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="stat-label">Stake each</div>
-                  <div className="stat-value card-pot">
-                    {formatXlmExact(BigInt(item.stakeStroops))}{" "}
-                    <span className="unit">XLM</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="stat-label">Players</div>
-                  <div className="stat-value card-pot">
-                    {item.participantCount === 0 ? "Nobody yet" : item.participantCount}
-                  </div>
-                </div>
+              <div className="card-stats">
+                <span title={`${formatXlmExact(BigInt(item.potStroops))} XLM exactly`}>
+                  <span className="card-stat-label">Pot</span>{" "}
+                  <strong>{formatXlmApprox(BigInt(item.potStroops))} XLM</strong>
+                </span>
+                <span>
+                  <span className="card-stat-label">Stake</span>{" "}
+                  <strong>{formatXlmExact(BigInt(item.stakeStroops))}</strong>
+                </span>
+                <span>
+                  <span className="card-stat-label">Players</span>{" "}
+                  <strong>{item.participantCount}</strong>
+                </span>
               </div>
-              <p className="card-footline">
-                Referee wallet: {shortAddress(item.referee)} ·{" "}
-                {item.requiredCheckins} of {item.numPeriods} check-ins to finish
-              </p>
             </Link>
           ))}
         </div>
