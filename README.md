@@ -275,6 +275,23 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   wallet own window, testnet pinned, wrong network plain error.
   Direct WalletConnect and qrcode dependencies removed, CSP relay
   hosts trimmed, Albedo and xBull frames kept.
+- [x] Wallet error fix (22 Dec 20:05 GMT, founder bug): connect
+  error showed "could not connect: [object Object]". Root cause:
+  Stellar Wallets Kit modules throw plain objects
+  { code, message, ext } (kit parseError), and Albedo rejects with
+  { message, code } where code -4 means dialog closed or rejected;
+  String(err) on those prints [object Object]. Fix in
+  `web/lib/wallet.ts`: describeWalletError extracts message, code
+  and nested error fields for connect and signing, full error goes
+  to console, user copy is plain per failure type (closed before
+  approval, not installed, technical failure with code). Kit chunk
+  preloads when the modal opens so the Albedo/xBull approval popup
+  stays tied to the tap on mobile browsers, connect wait is
+  bounded at 90 seconds with popup-blocked guidance instead of a
+  hang, modal shows a connecting state with popup guidance.
+  Sources: kit 2.8.0 module source in node_modules
+  (albedo.module.js, xbull.module.js, sdk/utils.js parseError),
+  @albedo-link/intent transport and intent-errors (code -4).
 
 ### In progress
 - [ ] Founder real-wallet click-through on iPad, Android and desktop (web wallets: Albedo or xBull, no app install)

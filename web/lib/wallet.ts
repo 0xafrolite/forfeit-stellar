@@ -263,8 +263,58 @@ async function loadKit() {
   return kitPromise;
 }
 
+/**
+ * Wallets Kit modules throw plain objects, not Error instances:
+ * parseError in the kit returns { code, message, ext }, and Albedo
+ * rejects with { message, code } (code -4 means the user closed or
+ * rejected the dialog). String(err) on those prints
+ * "[object Object]", which is the bug the founder saw on
+ * 22 Dec 20:05 GMT. Always extract fields, never stringify raw.
+ */
+export function describeWalletError(err: unknown): {
+  message: string;
+  code?: string;
+} {
+  if (typeof err === "string" && err.trim()) return { message: err.trim() };
+  if (err && typeof err === "object") {
+    const e = err as Record<string, unknown>;
+    const nested =
+      e.error && typeof e.error === "object"
+        ? (e.error as Record<string, unknown>)
+        : null;
+    const rawCode = e.code ?? nested?.code;
+    const code =
+      typeof rawCode === "number" || typeof rawCode === "string"
+        ? String(rawCode)
+        : undefined;
+    const rawMessage = e.message ?? nested?.message ?? e.ext ?? nested?.ext;
+    if (typeof rawMessage === "string" && rawMessage.trim()) {
+      return { message: rawMessage.trim(), code };
+    }
+    if (err instanceof Error && err.message) {
+      return { message: err.message, code };
+    }
+    if (typeof e.name === "string" && e.name) {
+      return { message: e.name, code };
+    }
+    try {
+      const json = JSON.stringify(err);
+      if (json && json !== "{}") return { message: json.slice(0, 200), code };
+    } catch {
+      // Circular object: fall through to the plain fallback.
+    }
+    return {
+      message: code
+        ? `the wallet reported error code ${code} with no message`
+        : "the wallet gave no error details",
+      code,
+    };
+  }
+  return { message: "the wallet gave no error details" };
+}
+
 function mapModuleError(err: unknown, row: WalletRow): WalletError {
-  const detail = err instanceof Error ? err.message : String(err);
+  const { message: detail, code } = describeWalletError(err);
   console.error(`Wallet connect failed (${row.id})`, err);
   if (/not installed|not connected|not available|no provider/i.test(detail)) {
     return new WalletError(
@@ -272,27 +322,66 @@ function mapModuleError(err: unknown, row: WalletRow): WalletError {
       "not_installed",
     );
   }
-  if (/reject|denied|cancel|closed|declined/i.test(detail)) {
+  // Albedo code -4: dialog closed or rejected by the user. That is
+  // a cancel, not a technical failure, and copy must say so.
+  if (code === "-4" || /reject|denied|cancel|closed|declined/i.test(detail)) {
     return new WalletError(
-      `You declined the connection in ${row.name}. Nothing was connected.`,
+      `Connection closed in ${row.name} before approval. Nothing was connected. Tap ${row.name} again and approve in the wallet window to connect.`,
       "rejected",
     );
   }
   return new WalletError(
-    `${row.name} could not connect: ${detail.slice(0, 160)}`,
+    `${row.name} could not connect: ${detail.slice(0, 160)}${code ? ` (code ${code})` : ""}. Tap ${row.name} to try again, or pick another wallet.`,
     "module_error",
   );
 }
+
+/**
+ * Warm the kit chunk as soon as the modal opens. Albedo and xBull
+ * call window.open for their approval window; mobile browsers
+ * block popups that are not tied to the tap, and a first-tap
+ * dynamic import spends that gesture on the network. Preloading
+ * keeps the tap to approval window path synchronous enough.
+ */
+export function preloadWalletKit(): void {
+  void loadKit().catch(() => undefined);
+}
+
+const CONNECT_TIMEOUT_MS = 90_000;
 
 /** Connect the web wallet the user tapped in the modal. */
 export async function connectRow(row: WalletRow): Promise<ConnectedWallet> {
   const { kit } = await loadKit();
   let address: string;
+  let timedOut = false;
   try {
     kit.setWallet(row.moduleId);
-    ({ address } = await kit.getAddress());
+    // If the approval popup is blocked, Albedo and xBull promises
+    // can hang forever with no rejection. Bound the wait and say
+    // what to do instead of spinning or printing a raw object.
+    ({ address } = await Promise.race([
+      kit.getAddress(),
+      new Promise<never>((_, reject) => {
+        window.setTimeout(() => {
+          timedOut = true;
+          reject(
+            new WalletError(
+              `No answer from ${row.name}. If no wallet window appeared, your browser blocked the popup: allow popups for this site, then tap ${row.name} again. If the window is open, approve there to finish.`,
+              "popup_blocked_or_timeout",
+            ),
+          );
+        }, CONNECT_TIMEOUT_MS);
+      }),
+    ]));
   } catch (err) {
+    if (err instanceof WalletError) throw err;
     throw mapModuleError(err, row);
+  }
+  if (timedOut) {
+    throw new WalletError(
+      `${row.name} answered too late, so nothing was connected. Tap ${row.name} again.`,
+      "popup_blocked_or_timeout",
+    );
   }
   if (!isValidStellarAddress(address)) {
     throw new WalletError(
@@ -390,16 +479,16 @@ export async function signWithWallet(
     return signedTxXdr;
   } catch (err) {
     if (err instanceof WalletError) throw err;
-    const detail = err instanceof Error ? err.message : String(err);
+    const { message: detail, code } = describeWalletError(err);
     console.error("Wallet signing failed", err);
-    if (/reject|denied|cancel|declined/i.test(detail)) {
+    if (code === "-4" || /reject|denied|cancel|declined/i.test(detail)) {
       throw new WalletError(
-        "You declined signing in your wallet. Nothing was sent.",
+        "Signing closed in your wallet before approval. Nothing was sent.",
         "rejected",
       );
     }
     throw new WalletError(
-      `Your wallet did not sign: ${detail.slice(0, 160)}`,
+      `Your wallet did not sign: ${detail.slice(0, 160)}${code ? ` (code ${code})` : ""}. Nothing was sent.`,
       "sign_failed",
     );
   }

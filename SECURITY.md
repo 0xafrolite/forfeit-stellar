@@ -160,3 +160,10 @@ signing happen in the wallet own window or extension.
 Signing is pinned to the testnet passphrase. A wallet reporting a
 different network is disconnected with a plain error. Hana in-app
 browser still works through provider injection.
+
+Wallet errors are never stringified raw: kit modules throw plain
+{ code, message, ext } objects, so the app extracts message and
+code, logs the full error to console, and shows plain copy per
+failure type. Approval popups are tied to the tap by preloading
+the kit chunk when the modal opens, and the connect wait times
+out at 90 seconds with popup guidance instead of hanging.

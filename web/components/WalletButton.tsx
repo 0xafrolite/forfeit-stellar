@@ -25,6 +25,7 @@ import {
   detectAvailability,
   disconnectWallet,
   OPEN_MODAL_EVENT,
+  preloadWalletKit,
   shortAddress,
   useWallet,
   walletRows,
@@ -48,6 +49,9 @@ export default function WalletButton() {
   useEffect(() => setMounted(true), []);
 
   const openModal = useCallback(() => {
+    // Warm the kit chunk now so the wallet tap can open its
+    // approval popup inside the tap gesture on mobile browsers.
+    preloadWalletKit();
     setRows(walletRows());
     setAvailability({});
     setError("");
@@ -198,6 +202,7 @@ export default function WalletButton() {
         <button
           type="button"
           className="btn btn-primary wallet-connect-btn"
+          onPointerDown={preloadWalletKit}
           onClick={openModal}
         >
           Connect wallet
@@ -261,7 +266,7 @@ export default function WalletButton() {
                         </span>
                         <span className="wallet-option-state">
                           {busyId === row.id
-                            ? "Opening..."
+                            ? "Connecting..."
                             : notInstalled
                               ? "Not installed"
                               : ""}
@@ -271,6 +276,12 @@ export default function WalletButton() {
                   );
                 })}
               </ul>
+              {busyId && (
+                <p className="wallet-modal-note" role="status">
+                  Approve in the wallet window. If no window appeared,
+                  allow popups for this site, then tap the wallet again.
+                </p>
+              )}
               {error && (
                 <div className="wallet-modal-error" role="alert">
                   <p>{error}</p>
