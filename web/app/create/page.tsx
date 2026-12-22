@@ -23,12 +23,15 @@ export default function CreatePage() {
   const [goal, setGoal] = useState("");
   const [stake, setStake] = useState("20");
   const [duration, setDuration] = useState("7");
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().slice(0, 10);
+  });
   const [required, setRequired] = useState("7");
   const [refereeName, setRefereeName] = useState("");
   const [refereeAddress, setRefereeAddress] = useState("");
   const [mode, setMode] = useState<SettlementMode>("split");
-  const [charityName, setCharityName] = useState("");
-  const [charityAddress, setCharityAddress] = useState("");
   const [errors, setErrors] = useState<Errors>({});
 
   function validate(): Errors {
@@ -38,6 +41,9 @@ export default function CreatePage() {
     const stakeStroops = xlmToStroops(stake);
     if (stakeStroops === null || stakeStroops <= 0n)
       e.stake = "Enter an amount above zero, like 20.";
+    const today = new Date().toISOString().slice(0, 10);
+    if (!startDate || startDate <= today)
+      e.startDate = "Pick a start date from tomorrow. Joining closes when the challenge starts, so friends need time to join first.";
     const dur = Number(duration);
     if (!Number.isInteger(dur) || dur < 1 || dur > 90)
       e.duration = "Duration must be a whole number of days, 1-90.";
@@ -50,10 +56,6 @@ export default function CreatePage() {
       e.refereeName = "Name the referee, participants see who judges them before joining.";
     if (refereeAddress.trim() && !isStellarAddress(refereeAddress))
       e.refereeAddress = "That does not look like a valid wallet address. It starts with G and has 56 characters. You can also leave it blank.";
-    if (charityName.trim().length < 2)
-      e.charityName = "Name a charity. It gets the money if people fail, or the whole pot if nobody finishes.";
-    if (charityAddress.trim() && !isStellarAddress(charityAddress))
-      e.charityAddress = "That does not look like a valid wallet address. It starts with G and has 56 characters. You can also leave it blank.";
     return e;
   }
 
@@ -63,6 +65,9 @@ export default function CreatePage() {
     setErrors(e);
     if (Object.keys(e).length > 0) return;
 
+    const today = new Date().toISOString().slice(0, 10);
+    if (!startDate || startDate <= today)
+      e.startDate = "Pick a start date from tomorrow. Joining closes when the challenge starts, so friends need time to join first.";
     const dur = Number(duration);
     const challenge: Challenge = {
       id: `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -73,9 +78,8 @@ export default function CreatePage() {
       requiredCheckins: Number(required),
       refereeName: refereeName.trim(),
       refereeAddress: refereeAddress.trim(),
+      startDate,
       mode,
-      charityName: charityName.trim(),
-      charityAddress: charityAddress.trim(),
       status: "active",
       currentDay: 1,
       participants: [],
@@ -191,6 +195,22 @@ export default function CreatePage() {
           </div>
 
           <div className="field">
+            <label htmlFor="startDate">
+              Start date{" "}
+              <span className="hint">- joining closes when the challenge starts</span>
+            </label>
+            <input
+              id="startDate"
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              aria-invalid={!!errors.startDate}
+              aria-describedby={errors.startDate ? "err-startDate" : undefined}
+            />
+            {fieldError("startDate")}
+          </div>
+
+          <div className="field">
             <label htmlFor="required">
               Required check-ins{" "}
               <span className="hint">- confirmed check-ins needed to finish</span>
@@ -268,41 +288,20 @@ export default function CreatePage() {
                 <strong>Losers pay charity</strong>
                 <span className="radio-desc">
                   Winners get their money back. Money from people who failed
-                  goes to the charity below.
+                  goes to the Forfeit charity pool.
                 </span>
               </label>
             </div>
           </div>
 
-          <div className="field">
-            <label htmlFor="charityName">
-              Charity name{" "}
-              <span className="hint">- gets the pot if nobody finishes</span>
-            </label>
-            <input
-              id="charityName"
-              value={charityName}
-              onChange={(e) => setCharityName(e.target.value)}
-              placeholder="e.g. Local food bank in Lagos"
-              aria-invalid={!!errors.charityName}
-              aria-describedby={errors.charityName ? "err-charityName" : undefined}
-            />
-            {fieldError("charityName")}
-          </div>
-
-          <div className="field">
-            <label htmlFor="charityAddress">
-              Charity wallet address <span className="hint">(optional)</span>
-            </label>
-            <input
-              id="charityAddress"
-              value={charityAddress}
-              onChange={(e) => setCharityAddress(e.target.value)}
-              placeholder="G… (56 characters)"
-              aria-invalid={!!errors.charityAddress}
-              aria-describedby={errors.charityAddress ? "err-charityAddress" : undefined}
-            />
-            {fieldError("charityAddress")}
+          <div className="field full">
+            <p className="hint">
+              Charity money always goes to the Forfeit charity pool, one
+              public wallet that anyone can track. It is shown in the footer
+              of this site. Nobody creating or joining a challenge can change
+              where it goes. Proof photos are only shared with the referee
+              and group, and delete 24 hours after the challenge ends.
+            </p>
           </div>
         </div>
 

@@ -92,7 +92,8 @@ export default function HomePage() {
             <h3>Pick a challenge and put money in</h3>
             <p>
               Choose your goal, how much everyone puts in, and how many days
-              it runs. Everyone pays in before day one. The money is held
+              it runs. Everyone pays in before day one. Joining closes when
+              the challenge starts. The money is held
               safely until the challenge ends. Nobody can take it early.
             </p>
           </div>
@@ -119,7 +120,8 @@ export default function HomePage() {
             <p>
               Finish the challenge and you get your money back, plus a share
               of what the losers put in. Fail, and your money goes to the
-              winners or to charity. You choose which when you create it.
+              winners or to the charity pool. You choose which when you
+              create it.
             </p>
           </div>
         </div>
@@ -149,12 +151,13 @@ export default function HomePage() {
             <h3>Losers pay charity</h3>
             <p>
               Winners get their own money back. The money from people who
-              failed goes to a charity you choose. If nobody finishes, the
-              whole pot goes to charity.
+              failed goes to the Forfeit charity pool, one public wallet
+              anyone can track. If nobody finishes, the whole pot goes to
+              the charity pool.
             </p>
             <p className="example">
               Example: same 80 XLM pot, one person fails. The 3 winners get
-              their 20 XLM back each, and charity receives the other 20 XLM.
+              their 20 XLM back each, and the charity pool receives the other 20 XLM.
             </p>
           </div>
         </div>

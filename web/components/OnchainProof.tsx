@@ -1,4 +1,4 @@
-import { ONCHAIN_PROOF, REPO_URL } from "../lib/onchain";
+import { CHARITY_WALLET, CHARITY_WALLET_HREF, ONCHAIN_PROOF, REPO_URL } from "../lib/onchain";
 
 const shortHash = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
 
@@ -48,6 +48,26 @@ export default function OnchainProof() {
             </li>
           ))}
         </ol>
+
+        <div className="charity-pool">
+          <p className="charity-pool-title">Forfeit charity pool wallet</p>
+          <p>
+            Charity money goes to this one public wallet, set only by the
+            owner of Forfeit. Creators, participants and referees cannot
+            change it. Track every payment in and out:
+          </p>
+          <p className="charity-pool-row">
+            <a
+              className="hash charity-pool-address"
+              href={CHARITY_WALLET_HREF}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Forfeit charity pool wallet on Stellar Expert"
+            >
+              {CHARITY_WALLET} ↗
+            </a>
+          </p>
+        </div>
 
         <p className="notice proof-testnet-note" role="note">
           <strong>Network:</strong> {ONCHAIN_PROOF.testnetStatus}

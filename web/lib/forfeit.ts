@@ -22,6 +22,9 @@ export interface Checkin {
   /** 1-indexed day / period within the challenge. */
   day: number;
   proofText: string;
+  /** Uploaded proof file name and size, when a photo was attached. */
+  proofFileName?: string;
+  proofFileSize?: number;
   /** SHA-256 hex of the proof payload, the value that goes on-chain in live mode. */
   proofHash: string;
   status: CheckinStatus;
@@ -48,9 +51,9 @@ export interface Challenge {
   requiredCheckins: number;
   refereeName: string;
   refereeAddress: string;
+  /** ISO date the challenge starts. Joining closes when it starts. */
+  startDate?: string;
   mode: SettlementMode;
-  charityName: string;
-  charityAddress: string;
   status: ChallengeStatus;
   /** 1-indexed current simulated day. durationDays + 1 once ended. */
   currentDay: number;
@@ -151,10 +154,10 @@ export function computeSettlement(challenge: Challenge): Settlement {
 
   if (finishers.length === 0) {
     rows.push({
-      recipient: challenge.charityName || "Charity",
+      recipient: "Forfeit charity pool",
       kind: "charity",
       stroops: pot,
-      note: "Nobody finished, so charity gets the whole pot",
+      note: "Nobody finished, so the charity pool gets the whole pot",
     });
   } else if (challenge.mode === "split") {
     const each = pot / BigInt(finishers.length);
@@ -172,10 +175,10 @@ export function computeSettlement(challenge: Challenge): Settlement {
     }
     if (dust > 0n) {
       rows.push({
-        recipient: challenge.charityName || "Charity",
+        recipient: "Forfeit charity pool",
         kind: "charity",
         stroops: dust,
-        note: "Small leftover amount goes to charity",
+        note: "Small leftover amount goes to the charity pool",
       });
     }
   } else {
@@ -191,7 +194,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
     const forfeits = pot - stake * BigInt(finishers.length);
     if (forfeits > 0n) {
       rows.push({
-        recipient: challenge.charityName || "Charity",
+        recipient: "Forfeit charity pool",
         kind: "charity",
         stroops: forfeits,
         note: "Money from people who failed",
@@ -226,6 +229,22 @@ export async function sha256Hex(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+/** SHA-256 hex of raw bytes, used to hash the actual proof file. */
+export async function sha256HexBytes(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export const MAX_PROOF_BYTES = 20 * 1024 * 1024; // 20MB
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function isStellarAddress(value: string): boolean {

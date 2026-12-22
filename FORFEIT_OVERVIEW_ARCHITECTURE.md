@@ -25,12 +25,12 @@ Forfeit is a social accountability app. You create a challenge: "6am club for 7 
 3. **Check in**, each period (e.g. daily before 07:00), participant submits proof (photo/code). Only a hash goes on-chain; the photo stays off-chain.
 4. **Confirm**, referee (or group vote in v2) confirms or rejects the check-in on-chain.
 5. **Fail**, miss a required check-in and the contract marks you failed. Your stake stays in the pot.
-6. **Settle**, after the end time, anyone can trigger settlement. Finishers split the pot equally; if nobody finishes, the pot goes to the challenge's charity address. Every payout is a verifiable Stellar transaction.
+6. **Settle**, after the end time, anyone can trigger settlement. Finishers split the pot equally; if nobody finishes, the pot goes to the project charity pool wallet. Every payout is a verifiable Stellar transaction.
 7. **Repeat**, streaks and completion history build an on-chain reputation profile. Weekly challenges become a habit loop.
 
 ### Settlement modes
 - **Split mode (default):** finishers split the whole pot, including forfeited stakes. Example: 4 friends × 20 XLM = 80 XLM pot. One sleeps in → three finishers receive ~26.67 XLM each.
-- **Charity mode:** forfeited stakes go to a named charity address; finishers get their own stake back. Softer, good for public/brand challenges.
+- **Charity mode:** forfeited stakes go to the project charity pool wallet (one public wallet set only by the owner, shown in the site footer and tracked on-chain; creators, participants and referees cannot choose it); finishers get their own stake back. Softer, good for public/brand challenges.
 - **No-finishers rule:** entire pot to charity. The contract never keeps funds and there is no admin withdrawal.
 
 ## 4. Who it is for
@@ -51,7 +51,7 @@ Forfeit is a social accountability app. You create a challenge: "6am club for 7 
 ## 6. MVP scope (hackathon, 7 days)
 
 ### Must have
-- Create challenge (title, stake, duration in days, check-ins required, referee, settlement mode, charity address)
+- Create challenge (title, stake, duration in days, check-ins required, referee, settlement mode)
 - Join challenge by staking testnet XLM into escrow
 - Daily check-in submission (proof hash on-chain, photo/code off-chain)
 - Referee confirm/reject
@@ -116,7 +116,6 @@ struct Challenge {
     required_checkins: u32,
     max_participants: u32,
     mode: SettlementMode,     // Split | Charity
-    charity: Address,
     status: Status,           // Open | Active | Settled | Cancelled
     pot: i128,
     participant_count: u32,

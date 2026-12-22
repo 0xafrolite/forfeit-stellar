@@ -12,20 +12,20 @@ target submission 28 Dec). Standalone project.
 
 > ⚠️ **No real money.** The web demo is simulated locally. The contract is
 > proven live on Stellar testnet (valueless XLM), contract
-> `CB4WS4TDM23GQQHXRWM3N4IMARU3H3H2SYL2WSZJ3SEI4T5IRMYZ442J`, full loop
+> `CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5`, full loop
 > settled 22 Dec 2026 (see `DEPLOYMENT.md`). No mainnet until it is fully
 > functional and reviewed.
 
 ## Status / handoff
 
-_Last updated: 22 Dec 2026, founder corrections round 2 (build day 1). This section is
+_Last updated: 22 Dec 2026, founder corrections round 3 (build day 1). This section is
 the living handoff, update it at every milestone so anyone (human or agent) can
 continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 
 ### Done
 - [x] Product spec + architecture: [`FORFEIT_OVERVIEW_ARCHITECTURE.md`](./FORFEIT_OVERVIEW_ARCHITECTURE.md)
 - [x] Toolchain: rustc 1.100.1 + stellar CLI 30.1.0 (`~/.cargo/bin`), soroban-sdk 30.1.0
-- [x] Soroban escrow contract (`contracts/forfeit/`), **16/16 unit tests pass**
+- [x] Soroban escrow contract (`contracts/forfeit/`), **18/18 unit tests pass**
   (`cargo test`, verified 22 Dec), WASM built via `stellar contract build`
   (18,259 bytes, sha256 `7fa8120b…d3ad99`)
 - [x] Live demo script (`scripts/demo.mjs`): friendbot-fund, deploy, create,
@@ -37,7 +37,7 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 - [x] GitHub repo live: https://github.com/Okiki3/forfeit-stellar
   (first snapshot push `c8221f85`, 22 Dec)
 - [x] **Full loop proven live on testnet** (22 Dec): contract
-  `CB4WS4TDM23GQQHXRWM3N4IMARU3H3H2SYL2WSZJ3SEI4T5IRMYZ442J`, 4 stake 20 XLM,
+  `CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5`, 4 stake 20 XLM,
   check-ins + referee confirms, 1 flakes, settle pays 3 finishers, dust to
   charity, contract emptied. The WASM upload quoted 3,975.99 XLM resource fee
   (testnet rent, about 9.3x the 429.5 XLM uint32 inner fee cap) and landed
@@ -72,6 +72,14 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   the user-facing site, demo top banner removed, clean professional footer,
   full design system with type, spacing, color, radius and component tokens
   documented in [`web/DESIGN.md`](./web/DESIGN.md) and applied on every page.
+- [x] Founder corrections round 3 (22 Dec): proper navbar (logo left, nav
+  and wallet grouped right on desktop; hamburger menu on mobile, no
+  spread-out links), compact players and streaks grid that fits a phone
+  (32px day cells, D1 to D7 labels, compact legend), and the charity pool
+  policy below. Contract redeployed to testnet with the charity wallet
+  fixed at contract level by the owner; full loop settled again (see
+  `DEPLOYMENT.md`). Joining closes when the challenge starts, in the
+  contract and in the web UI; the create form sets a future start date.
 
 ### In progress
 - [ ] Live wallet staking in the web app against the testnet contract
@@ -103,12 +111,43 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
   hyphen instead.
 - Clean UI rule: restrained palette (one primary, neutrals, one accent used
   sparingly), generous whitespace, big tap targets, realistic placeholders,
-  exact honest copy about what is live where.
+  exact honest copy about what is live where. Mobile navigation uses a
+  hamburger menu.
+- **Charity pool policy** (founder decision, 22 Dec 2026): the charity pool
+  is the project's own public wallet, set only by the owner. Participants,
+  challenge creators and referees cannot choose the charity wallet; there
+  is no charity parameter in `create_challenge`. The wallet is fixed in
+  the contract constructor at deploy and can only be rotated by the owner
+  via `set_charity_wallet`, which emits a `CharityWalletSet` event so every
+  change is tracked on-chain. The wallet address is written publicly in
+  the website footer and on the On-chain proof section so everyone can
+  see what was done with the money.
+  - Current testnet charity pool wallet: `GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M`
+    https://stellar.expert/explorer/testnet/account/GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M
+    (dedicated testnet wallet generated for the demo; the founder can
+    replace it with his own wallet at any time, see owner instructions
+    below.)
+  - Current testnet contract owner: `GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J`
+- **Late joining stays closed** (founder decision, 22 Dec 2026): if a
+  challenge has started, no one can join. The contract rejects joins at
+  or after `start_time` (covered by the `late_join_rejected` test) and
+  the web UI says plainly: "Joining closes when the challenge starts."
+- **Proof storage plan** (production, not built yet): proof files (photos
+  and videos, 20MB cap per file) go to object storage (Cloudflare R2 or
+  S3), metadata and challenge state in Postgres on Railway, only the
+  proof hash (SHA-256 of the actual file bytes) goes on-chain. Referee
+  and group access via private expiring links, never public URLs. An
+  auto-delete job deletes every proof file 24 hours after its challenge
+  ends, and the UI tells users exactly that. The current demo keeps the
+  uploaded photo in the browser session only (object URL preview, referee
+  sees the thumbnail) and never uploads it to a server.
 
 ## How it works
 
-1. **Create**, organiser sets goal, stake, duration, check-ins required, referee,
-   settlement mode (split / charity), charity address.
+1. **Create**, organiser sets goal, stake, start date, duration, check-ins
+   required, referee, settlement mode (split / charity). Joining closes
+   when the challenge starts. There is no charity choice: charity payouts
+   always go to the project charity pool wallet set by the owner.
 2. **Stake**, each participant locks the stake in the Soroban escrow before start.
    Example: 4 friends × 20 XLM = 80 XLM pot.
 3. **Check in**, each period, submit proof. Only the proof hash goes on-chain;
@@ -119,9 +158,11 @@ continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 6. **Settle**, after the end, anyone triggers settlement:
    - *Split mode:* finishers split the whole pot (80 ÷ 3 finishers ≈ 26.67 XLM each,
      integer dust to charity).
-   - *Charity mode:* finishers get their stake back; forfeits go to charity.
-   - *Nobody finishes:* whole pot to charity. The contract never keeps funds;
-     there is no admin withdrawal or upgrade path.
+   - *Charity mode:* finishers get their stake back; forfeits go to the
+     project charity pool wallet.
+   - *Nobody finishes:* whole pot to the charity pool. The contract never
+     keeps funds; there is no withdrawal or upgrade path. The only owner
+     power is setting the public charity pool wallet.
 
 ## Architecture
 
@@ -163,7 +204,25 @@ testnet-only, valueless).
 
 ## Deployment
 
-- **Stellar testnet contract:** `CB4WS4TDM23GQQHXRWM3N4IMARU3H3H2SYL2WSZJ3SEI4T5IRMYZ442J` (live 22 Dec 2026, full loop settled, see `DEPLOYMENT.md`)
+- **Stellar testnet contract:** `CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5` (live 22 Dec 2026, full loop settled, see `DEPLOYMENT.md`)
+- **Charity pool wallet (testnet):** `GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M`
+  https://stellar.expert/explorer/testnet/account/GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M
+- **Contract owner (testnet):** `GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J`
+
+### Owner: set your own wallet as the charity pool
+
+Only the owner key can do this. The change emits a `CharityWalletSet`
+event on-chain, then update `CHARITY_WALLET` in `web/lib/onchain.ts` and
+push so the footer shows the new wallet:
+
+```bash
+stellar contract invoke --id CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5 \
+  --source-account <owner-key> --network testnet \
+  -- set_charity_wallet --new_wallet <YOUR_WALLET_ADDRESS>
+```
+
+Verify any time with `get_charity_wallet` and `get_owner` read calls on
+the contract.
 - **Web app (Railway):** https://web-production-7b601819.up.railway.app (auto-deploys from `main`, root `/web`)
 
 ## What's mocked / honest limitations

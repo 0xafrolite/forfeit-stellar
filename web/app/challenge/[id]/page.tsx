@@ -9,8 +9,11 @@ import {
   confirmedCount,
   formatXlmApprox,
   formatXlmExact,
+  formatFileSize,
+  MAX_PROOF_BYTES,
   potStroops,
   sha256Hex,
+  sha256HexBytes,
   xlmToStroops,
 } from "../../../lib/forfeit";
 import { useChallenges } from "../../../lib/store";
@@ -99,7 +102,12 @@ export default function ChallengePage({
   const [joinError, setJoinError] = useState("");
   const [checkinParticipant, setCheckinParticipant] = useState("");
   const [proofText, setProofText] = useState("");
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [proofPreview, setProofPreview] = useState("");
   const [proofError, setProofError] = useState("");
+  // Uploaded proof photos for this browser session, keyed by check-in id.
+  // Demo only: files are never uploaded to a server here.
+  const [proofImages, setProofImages] = useState<Record<string, string>>({});
   const [, setLastHash] = useState("");
   const [tour, setTour] = useState(false);
 
@@ -251,21 +259,56 @@ export default function ChallengePage({
     );
   }
 
+  function onProofFile(file: File | null) {
+    if (proofPreview) URL.revokeObjectURL(proofPreview);
+    if (!file) {
+      setProofFile(null);
+      setProofPreview("");
+      return;
+    }
+    if (!file.type.startsWith("image/")) {
+      setProofFile(null);
+      setProofPreview("");
+      return setProofError("Pick a photo. Images only for now.");
+    }
+    if (file.size > MAX_PROOF_BYTES) {
+      setProofFile(null);
+      setProofPreview("");
+      return setProofError("That file is over 20MB. Pick a smaller one.");
+    }
+    setProofError("");
+    setProofFile(file);
+    setProofPreview(URL.createObjectURL(file));
+  }
+
   async function onCheckin(ev: React.FormEvent) {
     ev.preventDefault();
     const pid = checkinParticipant || eligibleForCheckin[0]?.id || "";
     if (!pid) return setProofError("No active participant is waiting to check in today.");
-    if (proofText.trim().length < 3)
-      return setProofError("Describe your proof or give the photo file name (at least 3 characters).");
+    if (!proofFile && proofText.trim().length < 3)
+      return setProofError("Upload a proof photo, or describe your proof in a few words.");
+    if (proofFile && proofFile.size > MAX_PROOF_BYTES)
+      return setProofError("That file is over 20MB. Pick a smaller one.");
     setProofError("");
     const proof = proofText.trim();
-    const hash = await sha256Hex(`${c.id}|${pid}|day-${c.currentDay}|${proof}`);
+    // Hash the actual file bytes when a photo is attached, so the proof
+    // cannot be swapped later. Text-only proof hashes the description.
+    const hash = proofFile
+      ? await sha256HexBytes(await proofFile.arrayBuffer())
+      : await sha256Hex(`${c.id}|${pid}|day-${c.currentDay}|${proof}`);
+    const checkinId = `ci-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    if (proofFile) {
+      const url = URL.createObjectURL(proofFile);
+      setProofImages((prev) => ({ ...prev, [checkinId]: url }));
+    }
     updateChallenge(c.id, (ch) => {
       ch.checkins.push({
-        id: `ci-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        id: checkinId,
         participantId: pid,
         day: ch.currentDay,
-        proofText: proof,
+        proofText: proof || (proofFile ? proofFile.name : ""),
+        proofFileName: proofFile?.name,
+        proofFileSize: proofFile?.size,
         proofHash: hash,
         status: "pending",
         submittedLabel: `Day ${ch.currentDay}`,
@@ -276,6 +319,8 @@ export default function ChallengePage({
     });
     setLastHash(hash);
     setProofText("");
+    setProofFile(null);
+    setProofPreview("");
     setMessage(
       `Proof sent for ${nameOf(pid)}, day ${c.currentDay}. Now the referee decides.`,
     );
@@ -394,7 +439,7 @@ export default function ChallengePage({
             <div className="stat-sub">
               {c.mode === "split"
                 ? "Winners split the pot"
-                : `Losers pay ${c.charityName}`}
+                : "Losers pay the charity pool"}
             </div>
           </div>
         </div>
@@ -406,7 +451,7 @@ export default function ChallengePage({
         )}
       </section>
 
-      <section className="panel" aria-labelledby="streak-heading">
+      <section className="panel streak-panel" aria-labelledby="streak-heading">
         <h2 id="streak-heading">Players and streaks</h2>
         <p className="panel-lede">
           Each box is one day. Miss too many days and you are out.
@@ -428,11 +473,13 @@ export default function ChallengePage({
                       scope="col"
                       className={!ended && i === c.currentDay - 1 ? "today-col" : undefined}
                     >
-                      Day {i + 1}
-                      {!ended && i === c.currentDay - 1 ? " (today)" : ""}
+                      D{i + 1}
+                      {!ended && i === c.currentDay - 1 ? (
+                        <span className="today-dot" aria-label="today" />
+                      ) : null}
                     </th>
                   ))}
-                  <th scope="col">Days done</th>
+                  <th scope="col" className="done-col">Done</th>
                 </tr>
               </thead>
               <tbody>
@@ -440,22 +487,19 @@ export default function ChallengePage({
                   <tr key={p.id}>
                     <td className="participant-col">
                       <span className="participant-id">
-                        <Avatar name={p.name} size="sm" dimmed={p.status === "failed"} />
-                        <span className="participant-name">{p.name}</span>
-                        <StreakFlame participant={p} />
-                      </span>{" "}
-                      <span
-                        className={`pill ${
-                          p.status === "failed"
-                            ? "pill-failed"
-                            : p.status === "finished"
-                              ? "pill-finished"
-                              : "pill-live"
-                        }`}
-                      >
-                        {p.status}
+                        <Avatar name={p.name} size="xs" dimmed={p.status === "failed"} />
+                        <span className="participant-text">
+                          <span className="participant-name">{p.name}</span>
+                          <span className="participant-sub">
+                            <StreakFlame participant={p} />
+                            <span
+                              className={`status-text status-${p.status}`}
+                            >
+                              {p.status}
+                            </span>
+                          </span>
+                        </span>
                       </span>
-                      <div className="participant-meta">{p.addressLabel}</div>
                     </td>
                     {p.days.map((cell, i) => (
                       <td key={i}>
@@ -469,9 +513,9 @@ export default function ChallengePage({
                         </span>
                       </td>
                     ))}
-                    <td>
+                    <td className="done-col">
                       <strong>
-                        {confirmedCount(p)} / {c.requiredCheckins}
+                        {confirmedCount(p)}/{c.requiredCheckins}
                       </strong>
                     </td>
                   </tr>
@@ -482,10 +526,10 @@ export default function ChallengePage({
         )}
         <div className="legend" aria-label="Legend">
           <span><span className="cell cell-confirmed">✓</span>Done</span>
-          <span><span className="cell cell-pending">?</span>Waiting for referee</span>
-          <span><span className="cell cell-rejected">✕</span>Rejected, try again today</span>
+          <span><span className="cell cell-pending">?</span>Waiting</span>
+          <span><span className="cell cell-rejected">✕</span>Rejected</span>
           <span><span className="cell cell-missed">✕</span>Missed</span>
-          <span><span className="cell cell-none">-</span>No check-in yet</span>
+          <span><span className="cell cell-none">-</span>No check-in</span>
           <span><span className="cell cell-upcoming">·</span>Upcoming</span>
         </div>
       </section>
@@ -507,6 +551,30 @@ export default function ChallengePage({
                   {nameOf(ci.participantId)} · Day {ci.day}
                 </strong>
                 <p className="proof">{ci.proofText}</p>
+                {proofImages[ci.id] ? (
+                  <a
+                    href={proofImages[ci.id]}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="proof-thumb-link"
+                    aria-label={`View ${nameOf(ci.participantId)} proof photo larger`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={proofImages[ci.id]}
+                      alt={`Proof photo from ${nameOf(ci.participantId)}, day ${ci.day}`}
+                      className="proof-thumb"
+                    />
+                    <span className="hint">Tap to view larger</span>
+                  </a>
+                ) : ci.proofFileName ? (
+                  <p className="proof">
+                    Photo: {ci.proofFileName}
+                    {ci.proofFileSize
+                      ? ` (${formatFileSize(ci.proofFileSize)})`
+                      : ""}
+                  </p>
+                ) : null}
                 <p className="proof">{ci.submittedLabel}</p>
                 
               </div>
@@ -562,14 +630,56 @@ export default function ChallengePage({
                 </select>
               </div>
               <div className="field">
+                <label htmlFor="proof-photo">
+                  Proof photo <span className="hint">- up to 20MB</span>
+                </label>
+                <label className="upload-box" htmlFor="proof-photo">
+                  <span className="upload-icon" aria-hidden="true">📷</span>
+                  <span>
+                    {proofFile
+                      ? "Tap to replace the photo"
+                      : "Tap to upload a photo"}
+                  </span>
+                </label>
+                <input
+                  id="proof-photo"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="visually-hidden"
+                  onChange={(e) => onProofFile(e.target.files?.[0] ?? null)}
+                  aria-describedby="proof-retention"
+                />
+                {proofFile && proofPreview && (
+                  <div className="proof-preview">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={proofPreview}
+                      alt="Your proof photo preview"
+                      className="proof-thumb"
+                    />
+                    <span className="proof-file-meta">
+                      {proofFile.name} · {formatFileSize(proofFile.size)}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-small"
+                      onClick={() => onProofFile(null)}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="field">
                 <label htmlFor="proof">
-                  Proof <span className="hint">- description or photo file name</span>
+                  Short description <span className="hint">(optional)</span>
                 </label>
                 <input
                   id="proof"
                   value={proofText}
                   onChange={(e) => setProofText(e.target.value)}
-                  placeholder="e.g. Video of 50 push ups at 7:12am (pushups-today.mp4)"
+                  placeholder="e.g. 50 push ups done at 7:12am"
                   aria-invalid={!!proofError}
                   aria-describedby={proofError ? "err-proof" : undefined}
                 />
@@ -579,6 +689,10 @@ export default function ChallengePage({
                   </p>
                 )}
               </div>
+              <p className="hint proof-retention" id="proof-retention">
+                Your proof is only shared with your referee and group. It
+                deletes 24 hours after the challenge ends.
+              </p>
               <button type="submit" className="btn btn-primary">
                 Send proof
               </button>
@@ -588,15 +702,27 @@ export default function ChallengePage({
         </section>
       )}
 
-      {!ended && (
+      {!ended && c.currentDay > 1 && (
+        <section className="panel" aria-labelledby="join-heading">
+          <h2 id="join-heading">Joining is closed</h2>
+          <p className="panel-lede">
+            Joining closes when the challenge starts. This challenge has
+            already started, so no one else can join. You can still follow
+            along and see who wins.
+          </p>
+        </section>
+      )}
+
+      {!ended && c.currentDay <= 1 && (
         <section className="panel" aria-labelledby="join-heading">
           <h2 id="join-heading">Join this challenge</h2>
           <p className="panel-lede">
             Put in {formatXlmExact(stake)} XLM to join. This is a demo, so
             no real money moves. The referee is {c.refereeName}. By joining,
-            you accept their decisions.
-            {c.currentDay > 1 &&
-              " Heads up: joining late means earlier days count as missed, so winning may already be out of reach."}
+            you accept their decisions. Joining closes when the challenge
+            starts{c.startDate ? ` on ${c.startDate}` : ""}. Proof photos
+            are only shared with your referee and group, and delete 24
+            hours after the challenge ends.
           </p>
           <form onSubmit={onJoin} className="inline-form" noValidate>
             <div className="field">
@@ -641,8 +767,8 @@ export default function ChallengePage({
         <p className="panel-lede">
           {c.mode === "split"
             ? "Winners share the whole pot equally, including money from people who failed."
-            : `Winners get their money back. Money from people who failed goes to ${c.charityName}.`}{" "}
-          If nobody finishes, the whole pot goes to {c.charityName}.
+            : "Winners get their money back. Money from people who failed goes to the Forfeit charity pool, a public wallet anyone can track."}{" "}
+          If nobody finishes, the whole pot goes to the Forfeit charity pool.
           {settlement.projected &&
             " This shows what would happen if everyone still in the challenge finishes."}
         </p>
@@ -774,7 +900,7 @@ export default function ChallengePage({
           <p className="success">
             The pot has been paid out as shown in the table above
             {settlement.dustStroops > 0n &&
-              `, with a small leftover of ${formatXlmExact(settlement.dustStroops)} XLM going to ${c.charityName}`}
+              `, with a small leftover of ${formatXlmExact(settlement.dustStroops)} XLM going to the charity pool`}
             .
           </p>
           </div>

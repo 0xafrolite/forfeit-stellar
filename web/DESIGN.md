@@ -60,10 +60,17 @@ Radius: 8 small, 12 inputs and cells, 16 cards and panels, 24 hero card,
 - Cards and panels: white surface, 1px border, 16px radius, 24px padding.
 - Pills: caption size, pill radius, soft tint backgrounds only.
 - Avatars: 32, 40, 56px. Streak cells 40px, 36px on mobile.
-- Header: sticky, 72px desktop and 64px mobile minimum height, blurred
-  background, nav wraps to its own scrollable row on mobile.
-- Footer: product name, founder tagline, links to Create, Reputation,
-  On-chain proof and GitHub. Nothing else.
+- Header: sticky, 72px desktop and 64px mobile height, blurred
+  background. Logo left. Desktop: nav links and wallet grouped on the
+  right with 24px gaps, aligned to the container, never spread across
+  the full width. Mobile (860px and under): logo left, wallet and
+  hamburger button right. The hamburger opens a clean dropdown panel
+  with the nav links (48px rows), closes on tap, route change or
+  Escape, and uses aria-expanded. No scrollable nav row.
+- Footer: product name, founder tagline, the Forfeit charity pool
+  wallet (shortened address, copy button, explorer link, so anyone can
+  track charity money), links to Create, Reputation, On-chain proof
+  and GitHub. Nothing else.
 
 ## Copy rules
 

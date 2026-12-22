@@ -3,10 +3,19 @@
 // and no mainnet contract exists.
 
 export const TESTNET_CONTRACT =
-  "CB4WS4TDM23GQQHXRWM3N4IMARU3H3H2SYL2WSZJ3SEI4T5IRMYZ442J";
+  "CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5";
 
-const explorer = (kind: "contract" | "tx", id: string) =>
+const explorer = (kind: "contract" | "tx" | "account", id: string) =>
   `https://stellar.expert/explorer/testnet/${kind}/${id}`;
+
+/**
+ * The Forfeit charity pool: the project's own public wallet, set only by
+ * the owner in the contract. Creators, participants and referees cannot
+ * choose it. Shown in the footer so anyone can track the money.
+ */
+export const CHARITY_WALLET =
+  "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M";
+export const CHARITY_WALLET_HREF = explorer("account", CHARITY_WALLET);
 
 export interface ProofTx {
   label: string;
@@ -34,32 +43,37 @@ export const ONCHAIN_PROOF = {
     tx(
       "Contract published",
       "The payment contract went live on testnet",
-      "cb0dc0437eedfc96904e7a2ecdff849e45607520e3faec11d35b86f8508e3115",
+      "d6e0180201f96360b0112764151ab5fc87ea4945e4a206f3f8b5736d8b6266bf",
+    ),
+    tx(
+      "Charity pool wallet set by owner",
+      "Only the owner can set it. Creators, players and referees cannot",
+      "1bbff2635a446ba0050e4227778fb9fec432e80d27e05f9bdeed4594d9b83619",
     ),
     tx(
       "Challenge created",
       "Wake up at 6am, 20 XLM each, winners split the pot",
-      "503149e801f25566710d3268e1955fecbb821fee5b332b4be9ea87ae8f35d3bf",
+      "abd3519afd7ea873d6a3a9b32472f003e57ac832af2712af41a755038985ddd4",
     ),
     tx(
       "Four friends paid in",
       "The pot reached 80 XLM. First payment shown",
-      "8d793c4b17fa492a2999ee1646d05549e21f77f90c856ab6a3518e4b3d446818",
+      "86829ac22384f17a487751095799ab49836e5cb7ad0258662e0b7585774bb99d",
     ),
     tx(
       "Daily check-ins approved",
       "10 check-ins, each approved by the referee. First one shown",
-      "dff6f31a97a780d69d0b332c82bb9d5b1c74fb76efc4e9a4cab78224a75f58f7",
+      "c6dd334c67ff44e634924bc91d2df86bb9ef385ceca9c4bf864fcbf69b6d2e10",
     ),
     tx(
       "One person marked as failed",
       "They missed too many days to finish",
-      "a175af80f08627bd541a7f26778306dd925d3381231ba96c03aa8b7772554e35",
+      "1a5c228b875f64bb13e6abe2354f380d346081b338246cd2f9406e811f7fd552",
     ),
     tx(
       "Winners paid",
       "Three winners shared the 80 XLM pot automatically",
-      "fdf2348f0a3c66c0d6fa592e56df70d27840ab3c4df8a8aa92fc3e8097f2d443",
+      "c02b47a1576e24cb9259ade9d7cefc3100505b19749824f5c884bc08360e1b5b",
     ),
   ] as ProofTx[],
 };

@@ -1,7 +1,7 @@
 # Forfeit: deployment record
 
-_Last updated: 22 Dec 2026, 15:13 UTC. Testnet is live (see below); no mainnet without
-founder approval after the MVP is fully functional._
+_Last updated: 22 Dec 2026, 15:29 UTC (founder corrections round 3). Testnet is live
+(see below); no mainnet without founder approval after the MVP is fully functional._
 
 ## GitHub
 
@@ -10,7 +10,45 @@ founder approval after the MVP is fully functional._
 - Pushes are snapshot commits via the GitHub connector; local git history is
   also kept in this directory.
 
-## Stellar testnet, LIVE (22 Dec 2026)
+## Stellar testnet, charity pool policy deploy (22 Dec 2026, round 3)
+
+Founder decision: the charity pool is the project's own public wallet,
+set only by the owner. The contract was changed (charity fixed in the
+constructor, owner-only `set_charity_wallet` with a `CharityWalletSet`
+event, no charity parameter in `create_challenge`, 18/18 tests pass) and
+redeployed to testnet. Full loop settled again. Reproduce: `make demo`.
+Full record: `scripts/deployment.json`.
+
+- Contract: `CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5`
+  https://stellar.expert/explorer/testnet/contract/CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5
+- Owner: `GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J`
+- Charity pool wallet: `GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M`
+  https://stellar.expert/explorer/testnet/account/GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M
+  Dedicated testnet wallet for now, publicly shown in the website footer.
+  The founder replaces it with his own wallet via the owner-only
+  `set_charity_wallet` call (instructions in `README.md`); every change
+  emits an on-chain event so it is tracked.
+- WASM: 19,888 bytes, sha256 `f80bff1b1d03d461b129fab418e81a6d60a19b69d9ffbac0121af784d4824a5a`
+- Upload WASM tx (CAP-66 fee bump): `26601f45f4bf7a0c3db3f65428943585e9bfce531e8b771adbfbd6de6df8286b`
+- Deploy tx (constructor sets owner + charity pool wallet): `d6e0180201f96360b0112764151ab5fc87ea4945e4a206f3f8b5736d8b6266bf`
+- Owner set_charity_wallet tx: `1bbff2635a446ba0050e4227778fb9fec432e80d27e05f9bdeed4594d9b83619`
+- Create challenge tx: `abd3519afd7ea873d6a3a9b32472f003e57ac832af2712af41a755038985ddd4`
+- Join txs: ada `86829ac22384f17a487751095799ab49836e5cb7ad0258662e0b7585774bb99d`, sam `83d41790d6d4bc61f344c0df213e8db7a7ef01081bf599770840548fba9516b3`,
+  presh `9fadefdb6494021a640a6a37b9041844a5549797c0e38f1700690d752b8c9dfe`, king `cdb2b3465f1e96dd057d1b8d80002210b8dd2a053617ad0a05549c9f6f232190`
+  (80 XLM pot)
+- 10 check-in + 10 referee-confirm txs in `scripts/deployment.json`;
+  king checked in period 0 then flaked periods 1-2
+- Mark-failed tx: `1a5c228b875f64bb13e6abe2354f380d346081b338246cd2f9406e811f7fd552`
+- Settle tx: `c02b47a1576e24cb9259ade9d7cefc3100505b19749824f5c884bc08360e1b5b`
+- Result verified by balances: finishers paid 26.6666666 XLM each from
+  the pot, charity pool wallet received 2 stroops dust (balance
+  10,000.0000002 XLM including Friendbot funding), contract balance 0.
+
+The previous testnet contract below had a per-challenge charity address
+chosen by the creator. It is superseded by the contract above and kept
+only as history.
+
+## Stellar testnet, first deploy (22 Dec 2026, superseded)
 
 Full loop proven live on testnet 22 Dec 2026. Reproduce: `make demo`
 (defaults to testnet). Full record: `scripts/deployment.json`.

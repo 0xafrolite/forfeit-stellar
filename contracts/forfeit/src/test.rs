@@ -20,6 +20,7 @@ struct TestEnv {
     env: Env,
     contract_id: Address,
     asset_id: Address,
+    owner: Address,
     creator: Address,
     referee: Address,
     charity: Address,
@@ -31,15 +32,18 @@ impl TestEnv {
         env.mock_all_auths();
         env.ledger().set_timestamp(NOW);
 
-        let contract_id = env.register(ForfeitContract, ());
+        let owner = Address::generate(&env);
+        let charity = Address::generate(&env);
+        let contract_id = env.register(ForfeitContract, (owner.clone(), charity.clone()));
         let admin = Address::generate(&env);
         let sac = env.register_stellar_asset_contract_v2(admin);
         let asset_id = sac.address();
 
         Self {
+            owner,
             creator: Address::generate(&env),
             referee: Address::generate(&env),
-            charity: Address::generate(&env),
+            charity,
             env,
             contract_id,
             asset_id,
@@ -77,7 +81,6 @@ impl TestEnv {
             &REQUIRED,
             &10,
             &mode,
-            &self.charity,
         )
     }
 
@@ -180,30 +183,30 @@ fn invalid_create_params_rejected() {
     for bad_stake in [0i128, -5] {
         assert_rejected(t.client().try_create_challenge(
             &t.creator, &t.referee, &title, &bad_stake, &t.asset_id, &START, &PERIOD,
-            &NUM_PERIODS, &REQUIRED, &10, &SettlementMode::Split, &t.charity,
+            &NUM_PERIODS, &REQUIRED, &10, &SettlementMode::Split,
         ));
     }
     // required > num_periods
     assert_rejected(t.client().try_create_challenge(
         &t.creator, &t.referee, &title, &STAKE, &t.asset_id, &START, &PERIOD, &NUM_PERIODS,
-        &(NUM_PERIODS + 1), &10, &SettlementMode::Split, &t.charity,
+        &(NUM_PERIODS + 1), &10, &SettlementMode::Split,
     ));
     // required == 0, max_participants < 2, start in the past, period 0
     assert_rejected(t.client().try_create_challenge(
         &t.creator, &t.referee, &title, &STAKE, &t.asset_id, &START, &PERIOD, &NUM_PERIODS,
-        &0, &10, &SettlementMode::Split, &t.charity,
+        &0, &10, &SettlementMode::Split,
     ));
     assert_rejected(t.client().try_create_challenge(
         &t.creator, &t.referee, &title, &STAKE, &t.asset_id, &START, &PERIOD, &NUM_PERIODS,
-        &REQUIRED, &1, &SettlementMode::Split, &t.charity,
+        &REQUIRED, &1, &SettlementMode::Split,
     ));
     assert_rejected(t.client().try_create_challenge(
         &t.creator, &t.referee, &title, &STAKE, &t.asset_id, &NOW, &PERIOD, &NUM_PERIODS,
-        &REQUIRED, &10, &SettlementMode::Split, &t.charity,
+        &REQUIRED, &10, &SettlementMode::Split,
     ));
     assert_rejected(t.client().try_create_challenge(
         &t.creator, &t.referee, &title, &STAKE, &t.asset_id, &START, &0, &NUM_PERIODS,
-        &REQUIRED, &10, &SettlementMode::Split, &t.charity,
+        &REQUIRED, &10, &SettlementMode::Split,
     ));
     assert_eq!(t.client().challenge_count(), 0);
 }
@@ -500,11 +503,91 @@ fn challenge_full_rejected() {
         &REQUIRED,
         &2,
         &SettlementMode::Split,
-        &t.charity,
     );
     t.join(id, &t.funded(100));
     t.join(id, &t.funded(100));
     let third = t.funded(100);
     assert_rejected(t.client().try_join(&id, &third));
     assert_eq!(t.balance(&third), 100);
+}
+
+// 13. charity pool is owner policy: creator, referee and participant
+// cannot set it; only the owner can, and rotation is tracked by event.
+#[test]
+fn charity_wallet_owner_only() {
+    let t = TestEnv::new();
+    assert_eq!(t.client().get_owner(), t.owner);
+    assert_eq!(t.client().get_charity_wallet(), t.charity);
+
+    let attacker_wallet = Address::generate(&t.env);
+    let participant = t.funded(100);
+    // Creator, referee and a participant each try to hijack the charity
+    // wallet with only their own authorization: all must fail.
+    for who in [&t.creator, &t.referee] {
+        t.env.mock_auths(&[MockAuth {
+            address: who,
+            invoke: &MockAuthInvoke {
+                contract: &t.contract_id,
+                fn_name: "set_charity_wallet",
+                args: (attacker_wallet.clone(),).into_val(&t.env),
+                sub_invokes: &[],
+            },
+        }]);
+        assert_rejected(t.client().try_set_charity_wallet(&attacker_wallet));
+    }
+    t.env.mock_auths(&[MockAuth {
+        address: &participant,
+        invoke: &MockAuthInvoke {
+            contract: &t.contract_id,
+            fn_name: "set_charity_wallet",
+            args: (attacker_wallet.clone(),).into_val(&t.env),
+            sub_invokes: &[],
+        },
+    }]);
+    assert_rejected(t.client().try_set_charity_wallet(&attacker_wallet));
+    assert_eq!(t.client().get_charity_wallet(), t.charity);
+
+    // The owner authorizing the same call succeeds.
+    let new_wallet = Address::generate(&t.env);
+    t.env.mock_auths(&[MockAuth {
+        address: &t.owner,
+        invoke: &MockAuthInvoke {
+            contract: &t.contract_id,
+            fn_name: "set_charity_wallet",
+            args: (new_wallet.clone(),).into_val(&t.env),
+            sub_invokes: &[],
+        },
+    }]);
+    t.client().set_charity_wallet(&new_wallet);
+    t.env.mock_all_auths();
+    assert_eq!(t.client().get_charity_wallet(), new_wallet);
+}
+
+// 14. settlement pays the project charity wallet current at settle time,
+// even if the owner rotated it after the challenge was created.
+#[test]
+fn settlement_pays_project_charity_wallet() {
+    let t = TestEnv::new();
+    let id = t.create(SettlementMode::Charity);
+    let players: std::vec::Vec<Address> = (0..4).map(|_| t.funded(100)).collect();
+    for p in &players {
+        t.join(id, p);
+    }
+    // Owner rotates the charity pool wallet mid-challenge.
+    let new_charity = Address::generate(&t.env);
+    t.client().set_charity_wallet(&new_charity);
+
+    t.confirm_checkins(id, &players[..3], REQUIRED);
+    t.set_time(END);
+    t.client().settle(&id);
+
+    for p in &players[..3] {
+        assert_eq!(t.balance(p), 100);
+    }
+    assert_eq!(t.balance(&players[3]), 80);
+    // Forfeit went to the project charity wallet, not the old one and
+    // not to any address a creator, participant or referee picked.
+    assert_eq!(t.balance(&new_charity), 20);
+    assert_eq!(t.balance(&t.charity), 0);
+    assert_eq!(t.balance(&t.contract_id), 0);
 }

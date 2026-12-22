@@ -2,147 +2,151 @@
   "network": "testnet",
   "rpc": "https://soroban-testnet.stellar.org",
   "xlmSac": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "owner": "GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J",
+  "charityWallet": "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
   "accounts": {
-    "creator": "GA6M33RVT2RSCLUUYEUH732E4RSDZ2PNDBTX6A4TLDHYAP6SKZBKVMNY",
-    "referee": "GDOSGWOFNG6GSRBB7ZZBH7NJF4VKZZCS4EC2KAO2TIEZJR5NDTXUCOI7",
-    "charity": "GAC2LKKLHMDYU5HHLYHCYOQMI3TZG7SYSTQMEWRK4CALO2A2T62PJWUZ",
-    "ada": "GDQU224WAWLM6BEDWNR3YW6UQUPAO4NGEKOX5AC7E6JSKYK7GSJFW6YN",
-    "sam": "GD5Y344PCVZPLE3NS56WM7VDNYB6T2V5WQJTSURSRGTFFX6VY3KR3CGM",
-    "presh": "GDWM5BUWW3E5PYJKYHDOLYXBHDP7FRAO4F55NOINEEL6IZT74J2FMTU7",
-    "king": "GCG6EX27MKE27XQIMVUAH7MRMWVMEIPDSO2HQDFXAPKX6SQ6ZJEDSCMY"
+    "owner": "GCHSHBCPJ3BBHJDF762YB4GXPK6FMTFVNLQGJDEX552YLORBLCS6EP7J",
+    "creator": "GDJDIUYWU4UTTUUPNRGVLP76Q3P3UE72MR2SP2IR4GSYJ5RG26LY7FRX",
+    "referee": "GBNQR2KRJJA6OP7OX24SJNQL5XLN6O5HTVFVIBX7ROUWKAESZPIOIYJO",
+    "charity": "GDUQYFVXVBA5XYILPRHORFGH3HYSSYLTIGZ26N4DPQ3GXFYYXWH5M22M",
+    "ada": "GD7U6PR66D3RTE5VTNTNVXDTT6YIP3W3TUACK7M74EAN62SBW4S5O5QP",
+    "sam": "GC4HW4GW2SSSA3TMZYZLLKPO6TNRB25IUWZCYICRUSTLAUSPTD2SYJHA",
+    "presh": "GB4VHN4EZRLRYWOQG367GSXHAO3YE4W4JGQCCJXUYNKFV2HBHAFNGSIS",
+    "king": "GCTOEAR7QU2D6HC4J6W5PHWPLDZUWV6VYU6OMRTLII46RFBXHKYRWSMC"
   },
   "txs": {
-    "uploadWasm": "54f52f58ca56cf6a910468ad91253a3f600c075116e54fa3f9c3c42c8ffa8ee3",
-    "deploy": "cb0dc0437eedfc96904e7a2ecdff849e45607520e3faec11d35b86f8508e3115",
-    "createChallenge": "503149e801f25566710d3268e1955fecbb821fee5b332b4be9ea87ae8f35d3bf",
+    "uploadWasm": "26601f45f4bf7a0c3db3f65428943585e9bfce531e8b771adbfbd6de6df8286b",
+    "deploy": "d6e0180201f96360b0112764151ab5fc87ea4945e4a206f3f8b5736d8b6266bf",
+    "setCharityWallet": "1bbff2635a446ba0050e4227778fb9fec432e80d27e05f9bdeed4594d9b83619",
+    "createChallenge": "abd3519afd7ea873d6a3a9b32472f003e57ac832af2712af41a755038985ddd4",
     "joins": {
-      "ada": "8d793c4b17fa492a2999ee1646d05549e21f77f90c856ab6a3518e4b3d446818",
-      "sam": "2aca493da3b5b443fd96db008de2ae1d61839cf3f5fdbb7992c2b247758048fe",
-      "presh": "c58757246a784c8b8d8c6300238565b62ce4ade2bfe071b653ed3b7960122922",
-      "king": "72510d9714e921db1163e1074a8d17ab4422097f1b72c70a1759b9e4e71d5746"
+      "ada": "86829ac22384f17a487751095799ab49836e5cb7ad0258662e0b7585774bb99d",
+      "sam": "83d41790d6d4bc61f344c0df213e8db7a7ef01081bf599770840548fba9516b3",
+      "presh": "9fadefdb6494021a640a6a37b9041844a5549797c0e38f1700690d752b8c9dfe",
+      "king": "cdb2b3465f1e96dd057d1b8d80002210b8dd2a053617ad0a05549c9f6f232190"
     },
     "checkins": [
       {
         "player": "ada",
         "period": 0,
-        "hash": "a39180ea63ab6486a80b21844a1f6c470c3e743bcf9f2997ae8a80bc4dac6e97"
+        "hash": "6a050b49349ed6b006b9417bd8958447d6285e40c2f1e70e488ec801dd6df562"
       },
       {
         "player": "sam",
         "period": 0,
-        "hash": "e19cb81dea5b0020e9cef3634c267bd921e527ec3207d1e47068d8303743f620"
+        "hash": "57d6c34cb21368e8550f3f6ffa4a291ad738f5dca1ecc9f04ddfb4a0da32f81b"
       },
       {
         "player": "presh",
         "period": 0,
-        "hash": "959071206832cba78f246e4a6608cbbeb787c17283e68511ecca2d390d1a91c0"
+        "hash": "1975ebcfe68ecf01bd62b7e0a52e5bb0e766c864c664cd08479c31d2fea30216"
       },
       {
         "player": "king",
         "period": 0,
-        "hash": "da870b46a55f9b110ef79edce36c7a209dedcd6da458c43a87654aa974d0b176"
+        "hash": "3e3b95ed6f04e17bc5195102d780e1b143827b8b53223275bfa7790532b211c1"
       },
       {
         "player": "ada",
         "period": 1,
-        "hash": "96c9ec7053792415f2ad952da054ecd374bc4c7c374653b961645b032f052f0a"
+        "hash": "6fd9196e4b5488327e087e6838333d7f95066e299884be1ca65b9b1f3661ee8a"
       },
       {
         "player": "sam",
         "period": 1,
-        "hash": "f90eb7750976d7cf9c6c6a6733d545a8ccbc04649d795f734d23a45abb68c559"
+        "hash": "8278101d33d414cb1a53a9fde6ed5b9fafcdf5ea36db27ccd4f26d8ee3d19c2c"
       },
       {
         "player": "presh",
         "period": 1,
-        "hash": "f0534764123e6c2499b51040cccc06da84808379f282a2f7a5cc831315708690"
+        "hash": "2c84c8db42fa12ee267c62676c6d7508ea70ce2475a29e73f5c78a855ecb2608"
       },
       {
         "player": "ada",
         "period": 2,
-        "hash": "3d1336c336204f3c4dd90129e150ba735786d2d0335a921ee476a4bfb9233e49"
+        "hash": "a9d7be36c1448e8230ec0d0f6f2d2976e4daf52faeb7f76b9041d5f8469eb2ec"
       },
       {
         "player": "sam",
         "period": 2,
-        "hash": "1fd45c7ceb3a9596e531e95def019d86fd40b65407df85874b8c14d60043a200"
+        "hash": "f220daee8e35c5bb13fed67e19055560439beac9bc0e2a9b13e9716edae70cd9"
       },
       {
         "player": "presh",
         "period": 2,
-        "hash": "fc5d2e4ae8d83b17368420e07c42778f9c59fa988efaeb34e6b0460560d6e7e7"
+        "hash": "8528936481b9e3ba6e64d5264221d6e65a596c34a5076510ab98873a3cc06171"
       }
     ],
     "confirms": [
       {
         "player": "ada",
         "period": 0,
-        "hash": "dff6f31a97a780d69d0b332c82bb9d5b1c74fb76efc4e9a4cab78224a75f58f7"
+        "hash": "c6dd334c67ff44e634924bc91d2df86bb9ef385ceca9c4bf864fcbf69b6d2e10"
       },
       {
         "player": "sam",
         "period": 0,
-        "hash": "076ad91acdac7df6321c9187b1194ebea5cfce6f365946748657b3bceff64f87"
+        "hash": "6d2473c1f62cbecfd79d6cf3b2303dd91d2ead10b19096f448814ee5e91ef76d"
       },
       {
         "player": "presh",
         "period": 0,
-        "hash": "c67a495798328d27e764eaf5d163e89bcfb57feef52fe2870aa12d280ed14510"
+        "hash": "539afe9ef8ea23f393e2e7b9a96cf6fc99b2cc849a4bca0c3dc2927a21694da3"
       },
       {
         "player": "king",
         "period": 0,
-        "hash": "929634ea6fed745e6f99fc99cf3dbcfa32d0baa7c7b442cf6bbddbff9dfb722c"
+        "hash": "e2357b5c84a4ed3829b95f38e3d843b0917d0893448e01afc511bdcac29a5637"
       },
       {
         "player": "ada",
         "period": 1,
-        "hash": "931592820273aed5b8ddd512da03dfc9a0e16804880ef65cd9f2ed8566337aa2"
+        "hash": "bf956071616bad51a08480bb03734d43e6f6e80020e31644e88662b4233ef04d"
       },
       {
         "player": "sam",
         "period": 1,
-        "hash": "2f6cfbaff553255009b441062b46118ec5924b061e2ca0065e28e8dabc609b61"
+        "hash": "8395f00a42992b4dbf6f8c5dd87ad2d05ef800576748a91a359356d01488582c"
       },
       {
         "player": "presh",
         "period": 1,
-        "hash": "137628c353b0a7013e5aa66e1e8fbe05689557a860b6b78bc3e4647ad3cc37e9"
+        "hash": "e4bc16dea2846fd388e31144a4d6cf2efdcf3e44c9df6c9633ca23e229751c0f"
       },
       {
         "player": "ada",
         "period": 2,
-        "hash": "63c7eb0da4fdd3304aa88279108a2a3a5dee28307a85288ccd1faf42e1e2f379"
+        "hash": "029831fc2e5f4b4bbbc74837536fa18e09f06b21c89ff47de40d73571c4fa396"
       },
       {
         "player": "sam",
         "period": 2,
-        "hash": "7f33b92ff95d0e7f3529106ddace6cf6557b19bba6ca65742a1816aff86d16f8"
+        "hash": "43bc584d2b1c285a8ac05ccf4140b694c4c62c94b7e5a25daf151efe3839bafe"
       },
       {
         "player": "presh",
         "period": 2,
-        "hash": "b00e4cfd326ecd01a180a0826e9cb3d0db3ed5ca5b6f4243dc4d81e23da5fdef"
+        "hash": "44f59f6b39ee75312d7a9f60373afebecd6295a2925ba326c33b1a0b39af1ac2"
       }
     ],
-    "markFailed": "a175af80f08627bd541a7f26778306dd925d3381231ba96c03aa8b7772554e35",
-    "settle": "fdf2348f0a3c66c0d6fa592e56df70d27840ab3c4df8a8aa92fc3e8097f2d443"
+    "markFailed": "1a5c228b875f64bb13e6abe2354f380d346081b338246cd2f9406e811f7fd552",
+    "settle": "c02b47a1576e24cb9259ade9d7cefc3100505b19749824f5c884bc08360e1b5b"
   },
-  "contractId": "CB4WS4TDM23GQQHXRWM3N4IMARU3H3H2SYL2WSZJ3SEI4T5IRMYZ442J",
+  "contractId": "CDDYDBFPL2FCP5NSL3CA54VCACBA3WFMC3UNIOPCGT2IXX7PERRQLUD5",
   "challenge": {
     "stakeXlm": 20,
     "periodSecs": 60,
     "numPeriods": 3,
     "requiredCheckins": 3,
-    "start": 1797952173,
-    "end": 1797952353,
+    "start": 1797953139,
+    "end": 1797953319,
     "id": "1"
   },
   "balancesAfterStroops": {
-    "ada": "99516721971",
-    "sam": "99775599865",
-    "presh": "99775599944",
-    "king": "99641418860",
+    "ada": "99495234217",
+    "sam": "99764269881",
+    "presh": "99764269962",
+    "king": "99635197264",
     "charity": "100000000002",
     "contract": "0"
   }

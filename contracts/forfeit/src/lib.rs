@@ -10,8 +10,15 @@
 //! mode) or get their stake back with forfeits going to charity (Charity
 //! mode). If nobody finishes, the whole pot goes to charity.
 //!
-//! There is deliberately NO admin, NO upgrade path and NO withdrawal
-//! function: funds only ever move by the rules fixed at creation.
+//! Charity policy: the charity pool is the project's own public wallet.
+//! It is fixed at contract level by the owner at deploy time and can only
+//! be changed by the owner (set_charity_wallet, which emits an event so
+//! every change is tracked on-chain). Challenge creators, participants
+//! and referees can never choose the charity wallet.
+//!
+//! There is deliberately NO upgrade path and NO withdrawal function:
+//! funds only ever move by the rules fixed at creation, and the single
+//! owner power is setting the public charity pool wallet.
 
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN,
@@ -57,7 +64,6 @@ pub struct Challenge {
     pub required_checkins: u32,
     pub max_participants: u32,
     pub mode: SettlementMode,
-    pub charity: Address,
     pub status: Status,
     pub pot: i128,
     pub participant_count: u32,
@@ -90,6 +96,8 @@ pub struct Checkin {
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DataKey {
+    Owner,
+    CharityWallet,
     NextId,
     Challenge(u64),
     Participant(u64, Address),
@@ -125,6 +133,13 @@ pub enum Error {
 // ---------------------------------------------------------------------------
 // Events (#[contractevent]; challenge_id is an indexed topic)
 // ---------------------------------------------------------------------------
+
+#[contractevent]
+pub struct CharityWalletSet {
+    pub owner: Address,
+    pub old_wallet: Address,
+    pub new_wallet: Address,
+}
 
 #[contractevent]
 pub struct Created {
@@ -259,6 +274,20 @@ fn transfer(env: &Env, asset: &Address, from: &Address, to: &Address, amount: i1
     }
 }
 
+fn load_owner(env: &Env) -> Address {
+    env.storage()
+        .instance()
+        .get(&DataKey::Owner)
+        .expect("contract not initialized")
+}
+
+fn load_charity_wallet(env: &Env) -> Address {
+    env.storage()
+        .instance()
+        .get(&DataKey::CharityWallet)
+        .expect("contract not initialized")
+}
+
 // ---------------------------------------------------------------------------
 // Contract
 // ---------------------------------------------------------------------------
@@ -268,7 +297,53 @@ pub struct ForfeitContract;
 
 #[contractimpl]
 impl ForfeitContract {
-    /// Create a challenge. Returns its id (starting at 1).
+    /// Deploy-time initialization. `owner` is the project owner (the only
+    /// address that can ever set the charity pool wallet) and
+    /// `charity_wallet` is the project's public charity pool wallet.
+    pub fn __constructor(env: Env, owner: Address, charity_wallet: Address) {
+        env.storage().instance().set(&DataKey::Owner, &owner);
+        env.storage()
+            .instance()
+            .set(&DataKey::CharityWallet, &charity_wallet);
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+        CharityWalletSet {
+            owner,
+            old_wallet: charity_wallet.clone(),
+            new_wallet: charity_wallet,
+        }
+        .publish(&env);
+    }
+
+    /// Owner-only: set or rotate the public charity pool wallet. Emits
+    /// CharityWalletSet so the change is tracked on-chain. Creators,
+    /// participants and referees cannot call this successfully because it
+    /// requires the owner's authorization.
+    pub fn set_charity_wallet(env: Env, new_wallet: Address) {
+        let owner = load_owner(&env);
+        owner.require_auth();
+        let old_wallet = load_charity_wallet(&env);
+        env.storage()
+            .instance()
+            .set(&DataKey::CharityWallet, &new_wallet);
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+        CharityWalletSet { owner, old_wallet, new_wallet }.publish(&env);
+    }
+
+    pub fn get_owner(env: Env) -> Address {
+        load_owner(&env)
+    }
+
+    pub fn get_charity_wallet(env: Env) -> Address {
+        load_charity_wallet(&env)
+    }
+
+    /// Create a challenge. Returns its id (starting at 1). Note there is
+    /// deliberately no charity parameter: charity payouts always go to the
+    /// project charity pool wallet set by the owner.
     #[allow(clippy::too_many_arguments)]
     pub fn create_challenge(
         env: Env,
@@ -283,7 +358,6 @@ impl ForfeitContract {
         required_checkins: u32,
         max_participants: u32,
         mode: SettlementMode,
-        charity: Address,
     ) -> Result<u64, Error> {
         creator.require_auth();
 
@@ -329,7 +403,6 @@ impl ForfeitContract {
             required_checkins,
             max_participants,
             mode,
-            charity,
             status: Status::Open,
             pot: 0,
             participant_count: 0,
@@ -630,7 +703,7 @@ impl ForfeitContract {
             &env,
             &challenge.asset,
             &contract,
-            &challenge.charity,
+            &load_charity_wallet(&env),
             to_charity,
         );
 

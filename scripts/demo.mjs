@@ -6,7 +6,12 @@
  * contract, then runs the full loop on-chain:
  *   create challenge -> 4 friends stake 20 XLM -> daily check-ins ->
  *   referee confirms -> 1 participant flakes -> mark_failed -> settle ->
- *   3 finishers split the 80 XLM pot (dust to charity).
+ *   3 finishers split the 80 XLM pot (dust to the charity pool).
+ *
+ * Charity policy: the charity pool is the project public wallet, fixed in
+ * the contract by the owner at deploy. Creators, participants and the
+ * referee cannot choose it. The owner can rotate it with
+ * set_charity_wallet, which emits an on-chain event.
  *
  * Prints every tx hash and writes scripts/deployment.json (no secrets).
  * Demo secret keys go to scripts/.demo-keys.json (gitignored, testnet-only,
@@ -191,7 +196,7 @@ async function main() {
   log(`WASM ${wasmPath} (${wasm.length} bytes)`);
   log(`XLM SAC (testnet) ${XLM_SAC}`);
 
-  const roles = ['creator', 'referee', 'charity', 'ada', 'sam', 'presh', 'king'];
+  const roles = ['owner', 'creator', 'referee', 'charity', 'ada', 'sam', 'presh', 'king'];
   const keys = Object.fromEntries(roles.map((r) => [r, Keypair.random()]));
   writeFileSync(
     join(HERE, '.demo-keys.json'),
@@ -204,19 +209,29 @@ async function main() {
   log('demo keys written to scripts/.demo-keys.json (gitignored, testnet-only)');
   for (const r of roles) await fund(keys[r], r);
 
-  const record = { network: NET_NAME, rpc: RPC_URL, xlmSac: XLM_SAC, accounts: {}, txs: {} };
+  const record = {
+    network: NET_NAME,
+    rpc: RPC_URL,
+    xlmSac: XLM_SAC,
+    owner: keys.owner.publicKey(),
+    charityWallet: keys.charity.publicKey(),
+    accounts: {},
+    txs: {},
+  };
   for (const r of roles) record.accounts[r] = keys[r].publicKey();
 
-  // Deploy: upload WASM, then create contract instance.
-  const upload = await invoke(keys.creator, Operation.uploadContractWasm({ wasm }), 'upload wasm');
+  // Deploy: upload WASM, then create contract instance. The constructor
+  // fixes the owner and the project charity pool wallet at deploy time.
+  const upload = await invoke(keys.owner, Operation.uploadContractWasm({ wasm }), 'upload wasm');
   record.txs.uploadWasm = upload.hash;
   const wasmHash = createHash('sha256').update(wasm).digest();
   const deploy = await invoke(
-    keys.creator,
+    keys.owner,
     Operation.createCustomContract({
-      address: new Address(keys.creator.publicKey()),
+      address: new Address(keys.owner.publicKey()),
       wasmHash,
       salt: randomBytes(32),
+      constructorArgs: [addr(keys.owner.publicKey()), addr(keys.charity.publicKey())],
     }),
     'deploy contract',
   );
@@ -225,6 +240,17 @@ async function main() {
   record.contractId = contractId;
   log(`CONTRACT ID ${contractId}`);
   log(`https://stellar.expert/explorer/${NETS[NET_NAME].explorer}/contract/${contractId}`);
+  log(`owner ${keys.owner.publicKey()}`);
+  log(`charity pool wallet ${keys.charity.publicKey()}`);
+
+  // Prove the owner-only charity policy on-chain: the owner sets the
+  // charity pool wallet (emits CharityWalletSet). Nobody else can do this.
+  const setCharity = await invoke(
+    keys.owner,
+    call(contractId, 'set_charity_wallet', [addr(keys.charity.publicKey())]),
+    'set_charity_wallet (owner)',
+  );
+  record.txs.setCharityWallet = setCharity.hash;
 
   // Create challenge: 3 periods, 3 required check-ins, split mode.
   const now = Math.floor(Date.now() / 1000);
@@ -245,7 +271,6 @@ async function main() {
       u32(3),
       u32(10),
       modeSplit(),
-      addr(keys.charity.publicKey()),
     ]),
     'create_challenge',
   );
@@ -312,7 +337,7 @@ async function main() {
   const settle = await invoke(keys.creator, call(contractId, 'settle', [u64(challengeId)]), 'settle');
   record.txs.settle = settle.hash;
 
-  // Verify balances: finishers split 80 XLM, dust to charity, contract empty.
+  // Verify balances: finishers split 80 XLM, dust to charity pool, contract empty.
   record.balancesAfterStroops = {};
   for (const r of [...players, 'charity']) {
     const bal = await xlmBalance(keys[r].publicKey(), keys.creator);
@@ -328,6 +353,7 @@ async function main() {
   log(`wrote scripts/${outFile}`);
   console.log(`\n=== FORFEIT ${NET_NAME.toUpperCase()} DEMO COMPLETE ===`);
   console.log(`Contract: ${contractId}`);
+  console.log(`Charity pool wallet: ${keys.charity.publicKey()}`);
   console.log(`Explorer: https://stellar.expert/explorer/${NETS[NET_NAME].explorer}/contract/${contractId}`);
   console.log(`Settle tx: ${txLink(record.txs.settle)}`);
 }

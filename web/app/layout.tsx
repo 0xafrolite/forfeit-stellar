@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import WalletButton from "../components/WalletButton";
+import SiteHeader from "../components/SiteHeader";
+import CharityPool from "../components/CharityPool";
 import { REPO_URL } from "../lib/onchain";
 import "./globals.css";
 
@@ -52,18 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <header className="site-header"><div className="site-header-inner">
-          <Link href="/" className="logo" aria-label="Forfeit home">
-            FORFEIT<span className="logo-dot">.</span>
-          </Link>
-          <nav className="site-nav" aria-label="Main">
-            <Link href="/challenge/demo-6am-club?tour=1">Try the demo</Link>
-            <Link href="/create">Create</Link>
-            <Link href="/profile">Reputation</Link>
-            <Link href="/#proof">On-chain proof</Link>
-          </nav>
-          <WalletButton />
-        </div></header>
+        <SiteHeader />
         <main id="main">{children}</main>
         <footer className="site-footer">
           <p>
@@ -71,6 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             challenge, get your money back. Lose, and it goes to the other
             participants or the charity pool.
           </p>
+          <CharityPool />
           <nav className="footer-links" aria-label="Footer">
             <Link href="/create">Create a challenge</Link>
             <Link href="/profile">Reputation</Link>

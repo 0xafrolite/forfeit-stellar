@@ -26,7 +26,7 @@ export function Avatar({
   dimmed = false,
 }: {
   name: string;
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
   dimmed?: boolean;
 }) {
   const hue = avatarHue(name);
