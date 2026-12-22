@@ -18,12 +18,13 @@ target submission 28 Dec). Standalone project.
 
 ## Status / handoff
 
-_Last updated: 22 Dec 2026, founder corrections round 3 (build day 1). This section is
+_Last updated: 22 Dec 2026, founder corrections round 4 (build day 1). This section is
 the living handoff, update it at every milestone so anyone (human or agent) can
 continue cold. Repo: https://github.com/Okiki3/forfeit-stellar_
 
 ### Done
 - [x] Product spec + architecture: [`FORFEIT_OVERVIEW_ARCHITECTURE.md`](./FORFEIT_OVERVIEW_ARCHITECTURE.md)
+- [x] Demo participant renamed to Afrolite; founder real name removed from repo and site
 - [x] Toolchain: rustc 1.100.1 + stellar CLI 30.1.0 (`~/.cargo/bin`), soroban-sdk 30.1.0
 - [x] Soroban escrow contract (`contracts/forfeit/`), **18/18 unit tests pass**
   (`cargo test`, verified 22 Dec), WASM built via `stellar contract build`

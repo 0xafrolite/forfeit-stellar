@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Challenge } from "./forfeit";
 import { DEMO_CHALLENGE_ID, seedDemoChallenge } from "./seed";
 
-const STORAGE_KEY = "forfeit:v1";
+const STORAGE_KEY = "forfeit:v2";
 
 interface StoredState {
   challenges: Challenge[];

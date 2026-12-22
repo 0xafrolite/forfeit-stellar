@@ -4,7 +4,7 @@ import OnchainProof from "../components/OnchainProof";
 import { Avatar } from "../components/ui";
 
 const HERO_CREW = [
-  { name: "Adebajo", state: "🔥 5 · proof pending" },
+  { name: "Afrolite", state: "🔥 5 · proof pending" },
   { name: "Sam", state: "🔥 5 · proof pending" },
   { name: "Presh", state: "🔥 5 · still in bed" },
   { name: "King", state: "✕ flaked day 3 · −20 XLM" },
