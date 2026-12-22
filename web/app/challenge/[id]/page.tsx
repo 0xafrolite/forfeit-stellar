@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { use, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
+import { Avatar, ShareButton, StreakFlame } from "../../../components/ui";
 import type { Challenge, Participant } from "../../../lib/forfeit";
 import {
   computeSettlement,
@@ -20,12 +21,12 @@ const CELL_SYMBOL: Record<string, string> = {
   rejected: "✕",
   missed: "✕",
   upcoming: "·",
-  none: "–",
+  none: "-",
 };
 const CELL_LABEL: Record<string, string> = {
   confirmed: "confirmed",
   pending: "pending referee decision",
-  rejected: "rejected — can resubmit today",
+  rejected: "rejected, can resubmit today",
   missed: "missed",
   upcoming: "upcoming",
   none: "no check-in yet",
@@ -100,6 +101,11 @@ export default function ChallengePage({
   const [proofText, setProofText] = useState("");
   const [proofError, setProofError] = useState("");
   const [lastHash, setLastHash] = useState("");
+  const [tour, setTour] = useState(false);
+
+  useEffect(() => {
+    setTour(new URLSearchParams(window.location.search).get("tour") === "1");
+  }, []);
 
   const settlement = useMemo(
     () => (challenge ? computeSettlement(challenge) : null),
@@ -107,14 +113,21 @@ export default function ChallengePage({
   );
 
   if (!ready) {
-    return <p style={{ paddingTop: "2rem" }}>Loading challenge…</p>;
+    return (
+      <div className="skeleton-card" style={{ marginTop: "2rem" }} role="status" aria-label="Loading challenge">
+        <div className="skeleton skeleton-line short" />
+        <div className="skeleton skeleton-line" />
+        <div className="skeleton skeleton-line" />
+        <div className="skeleton skeleton-line short" />
+      </div>
+    );
   }
   if (!challenge || !settlement) {
     return (
       <section className="hero">
         <h1>Challenge not found</h1>
         <p className="lede">
-          It may have been created in a different browser — demo challenges
+          It may have been created in a different browser, demo challenges
           live in local storage. The seeded demo is always here.
         </p>
         <div className="hero-ctas">
@@ -144,6 +157,51 @@ export default function ChallengePage({
   );
   const daysLeft = Math.max(0, c.durationDays - c.currentDay + 1);
 
+  // Guided judge tour: one obvious next tap at a time, derived from state.
+  const tourStep =
+    c.status === "settled"
+      ? 5
+      : c.status === "ended"
+        ? 4
+        : pendingCheckins.length > 0
+          ? 1
+          : eligibleForCheckin.length > 0
+            ? 2
+            : 3;
+  const TOUR_STEPS = [
+    {
+      title: "Judge the pending proof",
+      body: "You're the referee. Confirm (or reject) the check-ins waiting below, in live mode only the referee's wallet can do this on-chain.",
+      target: "#referee-panel",
+      cta: "Go to referee panel ↓",
+    },
+    {
+      title: "Check in the last friend",
+      body: "Someone still hasn't posted proof today. Submit it for them and watch the real SHA-256 proof hash get computed in your browser, then judge it above.",
+      target: "#checkin-panel",
+      cta: "Go to check-in ↓",
+    },
+    {
+      title: "Fast-forward to the end",
+      body: "Everyone still standing checks in for the remaining days. One tap simulates the rest of the challenge.",
+      target: "#settle-panel",
+      cta: "Go to simulation controls ↓",
+    },
+    {
+      title: "Settle the pot",
+      body: "Anyone can trigger settlement. The escrow rules pay the finishers, check the exact stroop maths in the table.",
+      target: "#settle-panel",
+      cta: "Go to settlement ↓",
+    },
+    {
+      title: "Done, that's the whole loop",
+      body: "Stake → check in → referee confirms → flake → settle. The same loop already ran live on-chain; see the proof section on the home page.",
+      target: "/#proof",
+      cta: "See on-chain proof →",
+    },
+  ];
+  const activeStep = TOUR_STEPS[tourStep - 1];
+
   function judge(checkinId: string, verdict: "confirmed" | "rejected") {
     updateChallenge(c.id, (ch) => {
       const ci = ch.checkins.find((x) => x.id === checkinId);
@@ -166,7 +224,7 @@ export default function ChallengePage({
     const name = joinName.trim();
     if (name.length < 2) return setJoinError("Enter a display name (at least 2 characters).");
     if (c.participants.some((p) => p.name.toLowerCase() === name.toLowerCase()))
-      return setJoinError("That name is already in this challenge — one entry per person.");
+      return setJoinError("That name is already in this challenge: one entry per person.");
     const amount = xlmToStroops(joinStake || formatXlmExact(stake));
     if (amount === null) return setJoinError("Enter a valid XLM amount.");
     if (amount !== stake)
@@ -219,7 +277,7 @@ export default function ChallengePage({
     setLastHash(hash);
     setProofText("");
     setMessage(
-      `Check-in submitted for ${nameOf(pid)}, day ${c.currentDay}. Proof hash computed in your browser — in live mode this hash is what goes on-chain. Now the referee decides.`,
+      `Check-in submitted for ${nameOf(pid)}, day ${c.currentDay}. Proof hash computed in your browser, in live mode this hash is what goes on-chain. Now the referee decides.`,
     );
   }
 
@@ -232,11 +290,72 @@ export default function ChallengePage({
         </span>
         <h1>{c.title}</h1>
         <p className="goal">{c.goal}</p>
+        <div className="challenge-actions">
+          <ShareButton
+            title={`Forfeit: ${c.title}`}
+            text={`Stake ${formatXlmExact(stake)} XLM with us on "${c.title}". Flake, and you fund the pot:`}
+          />
+          {!tour && c.isDemo && (
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => setTour(true)}>
+              ▶ Guided tour
+            </button>
+          )}
+          <Link href="/profile" className="btn btn-ghost btn-small">
+            Reputation board
+          </Link>
+        </div>
+
+        {tour && (
+          <div className="tour-banner" role="region" aria-label="Guided demo tour">
+            <div className="tour-head">
+              <span className="pill pill-live">
+                Judge tour · step {tourStep} of 5
+              </span>
+              <button
+                type="button"
+                className="tour-close"
+                onClick={() => setTour(false)}
+                aria-label="Close guided tour"
+              >
+                ✕
+              </button>
+            </div>
+            <ol className="tour-dots" aria-hidden="true">
+              {TOUR_STEPS.map((s, i) => (
+                <li key={s.title} className={i + 1 < tourStep ? "done" : i + 1 === tourStep ? "current" : ""} />
+              ))}
+            </ol>
+            <h2>{activeStep.title}</h2>
+            <p>{activeStep.body}</p>
+            {activeStep.target.startsWith("#") ? (
+              <a href={activeStep.target} className="btn btn-primary btn-small">
+                {activeStep.cta}
+              </a>
+            ) : (
+              <Link href={activeStep.target} className="btn btn-primary btn-small">
+                {activeStep.cta}
+              </Link>
+            )}
+            {tourStep === 5 && c.isDemo && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                style={{ marginLeft: "0.6rem" }}
+                onClick={() => {
+                  resetDemo();
+                  setMessage("Demo reset, run the tour again from step 1.");
+                }}
+              >
+                Reset &amp; replay
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="referee-banner" role="note">
           <strong>Referee: {c.refereeName}</strong>
           <p>
-            Picked by the creator and disclosed before anyone joins — that&apos;s
+            Picked by the creator and disclosed before anyone joins, that&apos;s
             the deal. The referee confirms or rejects proof, but can never
             touch the funds; only the escrow rules move money.
             {c.refereeAddress ? ` Address: ${c.refereeAddress}` : " (No live address in demo mode.)"}
@@ -292,7 +411,7 @@ export default function ChallengePage({
       <section className="panel" aria-labelledby="streak-heading">
         <h2 id="streak-heading">Participants &amp; streaks</h2>
         <p className="panel-lede">
-          Every cell is a day. One miss can end you — that&apos;s the point.
+          Every cell is a day. One miss can end you, that&apos;s the point.
         </p>
         {c.participants.length === 0 ? (
           <p className="notice">Nobody has staked yet. Join below to start the pot.</p>
@@ -322,7 +441,11 @@ export default function ChallengePage({
                 {c.participants.map((p) => (
                   <tr key={p.id}>
                     <td className="participant-col">
-                      <span className="participant-name">{p.name}</span>{" "}
+                      <span className="participant-id">
+                        <Avatar name={p.name} size="sm" dimmed={p.status === "failed"} />
+                        <span className="participant-name">{p.name}</span>
+                        <StreakFlame participant={p} />
+                      </span>{" "}
                       <span
                         className={`pill ${
                           p.status === "failed"
@@ -364,25 +487,26 @@ export default function ChallengePage({
           <span><span className="cell cell-pending">?</span>Pending referee</span>
           <span><span className="cell cell-rejected">✕</span>Rejected (resubmit today)</span>
           <span><span className="cell cell-missed">✕</span>Missed</span>
-          <span><span className="cell cell-none">–</span>No check-in yet</span>
+          <span><span className="cell cell-none">-</span>No check-in yet</span>
           <span><span className="cell cell-upcoming">·</span>Upcoming</span>
         </div>
       </section>
 
-      <section className="panel" aria-labelledby="referee-heading">
-        <h2 id="referee-heading">Referee panel — {c.refereeName}</h2>
+      <section className="panel" id="referee-panel" aria-labelledby="referee-heading">
+        <h2 id="referee-heading">Referee panel: {c.refereeName}</h2>
         <p className="panel-lede">
           In live mode only the referee&apos;s wallet can do this on-chain. In
           demo mode you&apos;re wearing the referee hat: judge the pending
           proof.
         </p>
         {pendingCheckins.length === 0 ? (
-          <p className="notice">No pending check-ins. The referee can relax — for now.</p>
+          <p className="notice">No pending check-ins. The referee can relax, for now.</p>
         ) : (
           pendingCheckins.map((ci) => (
             <div key={ci.id} className="pending-item">
               <div>
-                <strong>
+                <strong className="pending-who">
+                  <Avatar name={nameOf(ci.participantId)} size="sm" />
                   {nameOf(ci.participantId)} · Day {ci.day}
                 </strong>
                 <p className="proof">{ci.proofText}</p>
@@ -413,8 +537,8 @@ export default function ChallengePage({
       </section>
 
       {!ended && (
-        <section className="panel" aria-labelledby="checkin-heading">
-          <h2 id="checkin-heading">Check in — day {c.currentDay}</h2>
+        <section className="panel" id="checkin-panel" aria-labelledby="checkin-heading">
+          <h2 id="checkin-heading">Check in: day {c.currentDay}</h2>
           <p className="panel-lede">
             Submit proof for today. We compute its SHA-256 hash in your browser;
             in live mode that hash goes on-chain and the photo stays off-chain.
@@ -443,13 +567,13 @@ export default function ChallengePage({
               </div>
               <div className="field">
                 <label htmlFor="proof">
-                  Proof <span className="hint">— description or photo file name</span>
+                  Proof <span className="hint">- description or photo file name</span>
                 </label>
                 <input
                   id="proof"
                   value={proofText}
                   onChange={(e) => setProofText(e.target.value)}
-                  placeholder="e.g. 05:57 selfie, daily code in frame (sunrise.jpg)"
+                  placeholder="e.g. Video of 50 push ups at 7:12am (pushups-today.mp4)"
                   aria-invalid={!!proofError}
                   aria-describedby={proofError ? "err-proof" : undefined}
                 />
@@ -477,7 +601,7 @@ export default function ChallengePage({
         <section className="panel" aria-labelledby="join-heading">
           <h2 id="join-heading">Join this challenge</h2>
           <p className="panel-lede">
-            Stake {formatXlmExact(stake)} XLM (simulated — no real funds).
+            Stake {formatXlmExact(stake)} XLM (simulated, no real funds).
             Referee is {c.refereeName}; by joining you accept their calls.
             {c.currentDay > 1 &&
               " Heads up: joining mid-challenge means earlier days count as missed, so finishing may already be out of reach."}
@@ -489,7 +613,7 @@ export default function ChallengePage({
                 id="join-name"
                 value={joinName}
                 onChange={(e) => setJoinName(e.target.value)}
-                placeholder="e.g. Tobi"
+                placeholder="e.g. Tobi, from the gym"
                 aria-invalid={!!joinError}
                 aria-describedby={joinError ? "err-join" : undefined}
               />
@@ -518,7 +642,7 @@ export default function ChallengePage({
         </section>
       )}
 
-      <section className="panel" aria-labelledby="settle-heading">
+      <section className="panel" id="settle-panel" aria-labelledby="settle-heading">
         <h2 id="settle-heading">
           Settlement {settlement.projected ? "(projected)" : ""}
         </h2>
@@ -528,7 +652,7 @@ export default function ChallengePage({
             : `Charity mode: finishers get their stake back; forfeited stakes go to ${c.charityName}.`}{" "}
           If nobody finishes, the entire pot goes to {c.charityName}.
           {settlement.projected &&
-            " Projection assumes everyone still active finishes — failed stakes are already spoken for."}
+            " Projection assumes everyone still active finishes, failed stakes are already spoken for."}
         </p>
 
         {c.participants.length === 0 ? (
@@ -593,10 +717,10 @@ export default function ChallengePage({
                   updateChallenge(c.id, advanceDay);
                   setMessage(
                     c.currentDay >= c.durationDays
-                      ? "Final day closed. Challenge ended — settlement is ready below."
+                      ? "Final day closed. Challenge ended, settlement is ready below."
                       : `Advanced to day ${c.currentDay + 1} (simulated).${
                           hadPending
-                            ? " Unjudged pending proof expired as missed — referee, keep up."
+                            ? " Unjudged pending proof expired as missed, referee, keep up."
                             : ""
                         } Anyone who didn't get confirmed missed the day.`,
                   );
@@ -610,7 +734,7 @@ export default function ChallengePage({
                 onClick={() => {
                   updateChallenge(c.id, fastForward);
                   setMessage(
-                    "Simulated the remaining days: everyone still active checked in and was confirmed. Challenge ended — run settlement.",
+                    "Simulated the remaining days: everyone still active checked in and was confirmed. Challenge ended, run settlement.",
                   );
                 }}
               >
@@ -648,18 +772,26 @@ export default function ChallengePage({
         </div>
 
         {c.status === "settled" && (
-          <p className="success" role="status">
+          <div className="celebration" role="status">
+            <div className="confetti" aria-hidden="true">
+              {Array.from({ length: 24 }, (_, i) => (
+                <span key={i} style={{ left: `${(i * 41) % 100}%`, animationDelay: `${(i % 8) * 0.12}s` }} />
+              ))}
+            </div>
+            <p className="celebration-title">🏆 Pot settled, finishers paid</p>
+          <p className="success">
             Settlement complete (simulated). Finishers paid per the table
             above
             {settlement.dustStroops > 0n &&
               `, including ${formatXlmExact(settlement.dustStroops)} XLM of dust to ${c.charityName}`}
             . <span className="tx-placeholder">Tx hash appears here in live mode (Stellar testnet).</span>
           </p>
+          </div>
         )}
         {!ended && pendingCheckins.length > 0 && (
           <p className="notice">
             {pendingCheckins.length} check-in(s) still pending. Advancing the
-            day expires unjudged proof as missed — judge first, referee.
+            day expires unjudged proof as missed, judge first, referee.
           </p>
         )}
       </section>

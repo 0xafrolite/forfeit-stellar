@@ -3,10 +3,10 @@ import { xlmToStroops } from "./forfeit";
 
 export const DEMO_CHALLENGE_ID = "demo-6am-club";
 
-// Seeded demo: "6am Club — 7 days", 4 friends × 20 XLM = 80 XLM pot.
+// Seeded demo: "6am Club: 7 days", 4 friends × 20 XLM = 80 XLM pot.
 // Day 6 of 7. King slept in on day 3 and is already failed.
 // Adebajo + Sam have day-6 proof waiting on the referee; Presh hasn't
-// checked in yet today — that's the judge's move.
+// checked in yet today, that's the judge's move.
 // Proof hashes below are illustrative placeholders for seeded history,
 // clearly labelled as such in the UI; hashes computed from check-ins
 // submitted in the app are real SHA-256 digests.
@@ -34,7 +34,7 @@ export function seedDemoChallenge(): Challenge {
       participantId: "p-adebajo",
       day: 6,
       proofText: "05:58 selfie by the window, daily code in frame (photo: sunrise-d6.jpg)",
-      proofHash: "seeded-demo-hash — submit a check-in to compute a real SHA-256",
+      proofHash: "seeded-demo-hash, submit a check-in to compute a real SHA-256",
       status: "pending",
       submittedLabel: "Today, 05:58 (simulated)",
     },
@@ -43,7 +43,7 @@ export function seedDemoChallenge(): Challenge {
       participantId: "p-sam",
       day: 6,
       proofText: "Up and dressed, kettle on (photo: kitchen-0555.jpg)",
-      proofHash: "seeded-demo-hash — submit a check-in to compute a real SHA-256",
+      proofHash: "seeded-demo-hash, submit a check-in to compute a real SHA-256",
       status: "pending",
       submittedLabel: "Today, 05:55 (simulated)",
     },
@@ -51,7 +51,7 @@ export function seedDemoChallenge(): Challenge {
 
   return {
     id: DEMO_CHALLENGE_ID,
-    title: "6am Club — 7 days",
+    title: "Wake up at 6am for 7 days",
     goal: "Out of bed and proof posted before 06:15, every morning for 7 days. No snooze button. Flake, and you fund the pot.",
     stakeStroops: (xlmToStroops("20") ?? 0n).toString(),
     durationDays: 7,

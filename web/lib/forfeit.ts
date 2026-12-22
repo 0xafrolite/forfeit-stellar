@@ -22,7 +22,7 @@ export interface Checkin {
   /** 1-indexed day / period within the challenge. */
   day: number;
   proofText: string;
-  /** SHA-256 hex of the proof payload — the value that goes on-chain in live mode. */
+  /** SHA-256 hex of the proof payload, the value that goes on-chain in live mode. */
   proofHash: string;
   status: CheckinStatus;
   submittedLabel: string;
@@ -154,7 +154,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
       recipient: challenge.charityName || "Charity",
       kind: "charity",
       stroops: pot,
-      note: "Nobody finished — entire pot to charity",
+      note: "Nobody finished, entire pot to charity",
     });
   } else if (challenge.mode === "split") {
     const each = pot / BigInt(finishers.length);
@@ -175,7 +175,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
         recipient: challenge.charityName || "Charity",
         kind: "charity",
         stroops: dust,
-        note: "Dust — integer-division remainder, routed to charity",
+        note: "Dust, integer-division remainder, routed to charity",
       });
     }
   } else {
@@ -205,7 +205,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
         recipient: p.name,
         kind: "failed",
         stroops: 0n,
-        note: "Failed — stake forfeited",
+        note: "Failed, stake forfeited",
       });
     }
   }
@@ -219,7 +219,7 @@ export function computeSettlement(challenge: Challenge): Settlement {
   };
 }
 
-/** SHA-256 hex digest via WebCrypto — same proof-hash idea as the live flow. */
+/** SHA-256 hex digest via WebCrypto, same proof-hash idea as the live flow. */
 export async function sha256Hex(text: string): Promise<string> {
   const bytes = new TextEncoder().encode(text);
   const digest = await crypto.subtle.digest("SHA-256", bytes);

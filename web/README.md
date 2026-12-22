@@ -1,4 +1,4 @@
-# Forfeit — web frontend
+# Forfeit: web frontend
 
 Next.js (App Router, TypeScript) frontend for Forfeit, the social
 accountability staking MVP for Stellar Hacks: Full Orbit.
@@ -18,12 +18,12 @@ npm start       # serve the production build
 
 ## Routes
 
-- `/` — landing: pitch, how it works, settlement modes, why Stellar,
+- `/`, landing: pitch, how it works, settlement modes, why Stellar,
   seeded demo challenge card, your saved challenges.
-- `/create` — create a challenge (title, goal, stake XLM, duration,
+- `/create`, create a challenge (title, goal, stake XLM, duration,
   required check-ins, referee, settlement mode, charity). Saved to
   `localStorage`; routes to the new challenge page.
-- `/challenge/[id]` — pot/stake/clock stats, referee disclosure,
+- `/challenge/[id]`, pot/stake/clock stats, referee disclosure,
   participants + streak grid, referee panel (confirm/reject pending
   proof), check-in submission with a real in-browser SHA-256 proof
   hash, join flow, projected/final settlement breakdown in exact
@@ -32,15 +32,15 @@ npm start       # serve the production build
 
 ## Layout
 
-- `lib/forfeit.ts` — domain types mirroring the Soroban contract
+- `lib/forfeit.ts`, domain types mirroring the Soroban contract
   (Challenge / Participant / Checkin / SettlementMode), integer-stroop
   settlement maths (split + dust to charity, charity mode,
   nobody-finishes), XLM parsing/formatting, SHA-256 helper.
-- `lib/seed.ts` — seeded "6am Club — 7 days" demo challenge.
-- `lib/store.ts` — `localStorage`-backed challenge store + reset demo.
-- `app/` — pages and hand-written CSS (`globals.css`, system font
+- `lib/seed.ts`, seeded "6am Club: 7 days" demo challenge.
+- `lib/store.ts`, `localStorage`-backed challenge store + reset demo.
+- `app/`, pages and hand-written CSS (`globals.css`, system font
   stack, no runtime network dependencies).
-- `components/` — challenge cards, Freighter detection button
+- `components/`, challenge cards, Freighter detection button
   (detection only; never fakes a connected wallet).
 
 ## Honest limitations (MVP)

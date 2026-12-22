@@ -31,7 +31,7 @@ function save(challenges: Challenge[]) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ challenges }));
   } catch {
-    // Storage full/blocked — app still works in-memory for the session.
+    // Storage full/blocked, app still works in-memory for the session.
   }
 }
 

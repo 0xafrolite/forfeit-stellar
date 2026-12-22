@@ -1,5 +1,5 @@
 #![no_std]
-//! Forfeit — social accountability staking escrow.
+//! Forfeit: social accountability staking escrow.
 //!
 //! Friends stake an asset (testnet XLM via its Stellar Asset Contract for
 //! the MVP) into this contract on a goal. Each period a participant submits

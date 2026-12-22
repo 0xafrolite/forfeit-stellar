@@ -2,7 +2,7 @@
 name = "forfeit"
 version = "0.1.0"
 edition = "2021"
-description = "Forfeit — social accountability staking escrow (Soroban)"
+description = "Forfeit: social accountability staking escrow (Soroban)"
 license = "MIT"
 
 [lib]

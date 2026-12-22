@@ -12,7 +12,7 @@ scripts/node_modules/
 out/
 dist/
 
-# Env & secrets — testnet demo keys only, never commit
+# Env & secrets, testnet demo keys only, never commit
 .env
 .env.*
 !.env.example

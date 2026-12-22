@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Forfeit — live Stellar TESTNET demo.
+ * Forfeit: live Stellar TESTNET demo.
  *
  * Funds throwaway testnet accounts via Friendbot, deploys the Soroban escrow
  * contract, then runs the full loop on-chain:
@@ -35,7 +35,7 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // NETWORK=testnet (default, hackathon target) or futurenet (interim live proof
-// while testnet rent fees exceed the tx fee cap — see DEPLOYMENT.md).
+// while testnet rent fees exceed the tx fee cap, see DEPLOYMENT.md).
 const NET_NAME = (process.env.NETWORK || 'testnet').toLowerCase();
 const NETS = {
   testnet: { rpc: 'https://soroban-testnet.stellar.org', friendbot: 'https://friendbot.stellar.org', passphrase: Networks.TESTNET, explorer: 'testnet' },
@@ -181,7 +181,7 @@ async function main() {
     call(contractId, 'create_challenge', [
       addr(keys.creator.publicKey()),
       addr(keys.referee.publicKey()),
-      str('6am Club — testnet demo'),
+      str('6am Club: testnet demo'),
       i128(STAKE),
       addr(XLM_SAC),
       u64(start),
