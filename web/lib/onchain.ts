@@ -56,37 +56,37 @@ export const ONCHAIN_PROOF = {
     tx(
       "Contract published",
       "The payment contract went live on testnet, asset fixed by the owner",
-      "aa55dcf40ea23256ecb5110299d9ce68a020d38ce1201b49a1935df27155abe3",
+      "5734c0ced7b38db837a1c6a3be87b3edc2fd325d2eb1a83dd21618b0d685281d",
     ),
     tx(
       "Charity pool wallet set by owner",
       "Only the owner can set it. Creators, players and referees cannot",
-      "5eb3e5880055fb624600f74084466b875d618a645ce403808cdfa0488f7bb765",
+      "c2625a3a589d5848a7f8b26b196c1a50ce226ec8cae928a08d89d7eaf678d264",
     ),
     tx(
       "60 players, no cap",
       "Sixty players joined one challenge, forty finished and claimed their payout",
-      "27105af307c84f320af6f7fb86bdbf542f096505a6366d9c4ab5878b5c9ac1ce",
+      "e9f2214941656f8f2b7cd4d1ab4d297373285f54c2af58ec4c1b4b52c605515b",
     ),
     tx(
       "Charity mode paid out",
       "Finishers got their stake back, the failed stake went to the charity pool",
-      "b657c88c3ffd7d6ef0c287fbb444dd0fc8c3bd8b2c2adaf861ef2d59e5b0bfb4",
+      "83e81848366f61935b22a8baadc1d1869ac7626efd40d103136801dc338a5520",
     ),
     tx(
       "Nobody finished",
       "The whole pot went to the charity pool",
-      "43da1dc1244ba6ccc83c54822898962141a20dbde576ff4f3bd6b54d9a4d4298",
+      "00102df593c6444cb07fc75631cde6e47a227e79ee80bf11536fda515cb703f7",
     ),
     tx(
       "Refunds before start",
       "A cancelled challenge let every player claim a full refund",
-      "c702f0cb0d026c8594a1adaa374e85d2821b18e8df6b0626acbee13728e1614e",
+      "1a03c359be3b82e493aa7aedc6d55d973b40be9e7a2155d0613833fea03e3f4c",
     ),
     tx(
       "Attack blocked",
       "Someone who is not the owner tried to change the charity wallet. It failed",
-      "4cbb3c4efd36e7655d5f7a015096f3622f15729d28a0db89177c27e1bc43264b",
+      "6cee18d201f4830c209fcb95c433005feeaa30d2f88d2263fe0403cc2416add5",
     ),
   ] as ProofTx[],
 };

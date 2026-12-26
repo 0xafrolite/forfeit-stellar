@@ -146,6 +146,10 @@ const CONTRACT_ERRORS: Record<number, string> = {
   21: "There is nothing to claim yet. Payouts must be finalized first, or the challenge cancelled.",
   22: "You have already claimed this money.",
   23: "There is nothing to claim for this wallet. Only finishers can claim a payout.",
+  24: "That proof is not approved yet, so there is nothing to dispute. The referee decides first.",
+  25: "You cannot flag your own proof.",
+  26: "You already flagged this proof.",
+  27: "That proof was already disputed and the referee decision is final for it.",
 };
 
 // Code 5 was the old challenge-full error. It stays unused on the

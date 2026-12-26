@@ -161,7 +161,10 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   const [connecting, setConnecting] = useState(false);
   const [createdHash, setCreatedHash] = useState("");
   const [contractAsset, setContractAsset] = useState<string | null>(null);
-  const [isPrivate, setIsPrivate] = useState(false);
+  // null means the private check has not answered yet (or failed).
+  // Joining stays blocked until it answers, so the password gate
+  // can never be skipped by a slow or failed check.
+  const [isPrivate, setIsPrivate] = useState<boolean | null>(null);
   const [privateUnlocked, setPrivateUnlocked] = useState(false);
   const [joinPassword, setJoinPassword] = useState("");
   const [passwordError, setPasswordError] = useState("");
@@ -249,7 +252,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
     if (id === null) return;
     let live = true;
     void fetchIsPrivate(id).then((value) => {
-      if (live) setIsPrivate(value);
+      if (live && value !== null) setIsPrivate(value);
     });
     return () => {
       live = false;
@@ -1406,6 +1409,21 @@ export default function LiveChallenge({ idText }: { idText: string }) {
             </>
           ) : isReferee ? (
             <p className="notice">You are the referee, so you cannot join this challenge.</p>
+          ) : isPrivate === null && !isCreator ? (
+            <p className="notice" role="status">
+              Checking whether this challenge is private. One moment.{" "}
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={() =>
+                  void fetchIsPrivate(id).then((value) => {
+                    if (value !== null) setIsPrivate(value);
+                  })
+                }
+              >
+                Check again
+              </button>
+            </p>
           ) : isPrivate && !privateUnlocked && !isCreator ? (
             <form
               className="inline-form"
@@ -1499,7 +1517,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
             Check in: {c.periodSecs === 86400 ? "day" : "period"} {currentPeriod + 1}
           </h2>
           <p className="panel-lede">
-            Post proof that you did it, with today code visible in it.
+            Post proof that you did it, with today's code visible in it.
             Everyone in the challenge group can see proof, so fake proof
             gets flagged fast. It deletes 24 hours after the challenge ends.
           </p>

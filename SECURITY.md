@@ -1,6 +1,6 @@
 # Forfeit security review (testnet)
 
-Date: 22 Dec 2026. Scope: Soroban contract (`contracts/forfeit`), web app
+Date: 22 Dec 2026, updated 26 Dec 2026. Scope: Soroban contract (`contracts/forfeit`), web app
 (`web/`), deploy and E2E scripts (`scripts/`). Network: Stellar testnet
 only. No mainnet contract exists and none may be deployed without founder
 approval after this checklist.
@@ -55,13 +55,13 @@ challenge spam is creator-funded.
 
 ## Test coverage
 
-- Contract unit tests: 34/34 pass, including security regressions, a
+- Contract unit tests: 42/42 pass, including security regressions, a
   property-style conservation loop over settlement combinations
   asserting claims + charity = pot, claim rules (double claim and
   claim before settle rejected), pagination and leave swap-remove,
   and a 220-participant simulation proving no cap and bounded settle.
 - E2E on testnet (`scripts/e2e.mjs`, record in `scripts/e2e-results.json`):
-  170 assertions across 11 scenarios. Split ending, charity ending,
+  185 assertions across 12 scenarios. Split ending, charity ending,
   nobody finishes, cancel refund claims, leave refund, late join
   rejected, non-referee confirm failed on-chain, non-owner charity
   change failed on-chain, double join and double claim rejected, settle
@@ -106,10 +106,11 @@ challenge spam is creator-funded.
   donations to the contract cannot be recovered.
 - Demo mode is local browser state, labelled demo, moves no money, and is
   tamperable by the person running it. Live mode is the contract.
-- Proof photos are session-local in this build. Production plan: object
-  storage plus Postgres, private expiring links for referee and group,
-  hash on-chain, auto-delete 24 hours after the challenge ends. The 24h
-  deletion is a product promise until that backend exists.
+- Proof photos and videos are stored on the server volume, served
+  only to the referee, creator and group by wallet signature, and
+  deleted 24 hours after the challenge ends (lazy cleanup; see
+  "Live proof storage" below). Object storage plus Postgres is the
+  production plan before mainnet.
 - Asset must stay a plain SAC (native XLM, later USDC). Pull payments
   are now built, so one blocked recipient cannot block other claims.
   An issued asset with freeze, clawback or trustline requirements could

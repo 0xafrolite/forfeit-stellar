@@ -237,7 +237,12 @@ export async function listLiveChallenges(opts: {
   const all = scannedItems.filter(
     (i) => !isScriptedTestTitle(i.title) && !privateIds.has(i.id),
   );
-  const hiddenTestCount = scannedItems.length - all.length;
+  // Only scripted test challenges count here. Private challenges
+  // are not test spam, and counting them would leak how many
+  // private challenges exist to anyone reading the API.
+  const hiddenTestCount = scannedItems.filter((i) =>
+    isScriptedTestTitle(i.title),
+  ).length;
 
   const counts: Record<DiscoveryGroup, number> = { active: 0, upcoming: 0, ended: 0 };
   for (const item of all) counts[item.group]++;

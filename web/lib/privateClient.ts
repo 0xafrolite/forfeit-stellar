@@ -10,14 +10,19 @@ import type { ConnectedWallet } from "./wallet";
 
 const SHARE_KEY = "forfeit:private-share";
 
-export async function fetchIsPrivate(id: bigint): Promise<boolean> {
+/**
+ * True or false when the server answered, null when it could not
+ * be reached. Null must never be treated as public: that would
+ * drop the password gate exactly when the check failed.
+ */
+export async function fetchIsPrivate(id: bigint): Promise<boolean | null> {
   try {
     const res = await fetch(`/api/private?challengeId=${id.toString()}`);
-    if (!res.ok) return false;
+    if (!res.ok) return null;
     const body = (await res.json()) as { private?: boolean };
     return body.private === true;
   } catch {
-    return false;
+    return null;
   }
 }
 

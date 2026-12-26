@@ -16,7 +16,7 @@ import "server-only";
 // either way. This is documented in SECURITY.md.
 
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { storageDir } from "./proofServer";
 
@@ -44,7 +44,25 @@ async function readAll(): Promise<Record<string, PrivateRecord>> {
 
 async function writeAll(all: Record<string, PrivateRecord>): Promise<void> {
   await mkdir(storageDir(), { recursive: true });
-  await writeFile(filePath(), JSON.stringify(all));
+  // Write to a temp file, then rename over the real one. A crash
+  // mid-write can never leave a truncated file behind, which
+  // readAll would treat as "no private challenges" and quietly
+  // make every private challenge public.
+  const tmp = `${filePath()}.tmp-${process.pid}`;
+  await writeFile(tmp, JSON.stringify(all));
+  await rename(tmp, filePath());
+}
+
+// Registrations are read-modify-write on one shared file, so they
+// must run one at a time inside this process. Without the queue,
+// two creators registering in the same moment overwrite each
+// other and one private challenge silently becomes public again
+// (audit 26 Dec 2026: 16 of 20 parallel registrations were lost).
+let writeQueue: Promise<unknown> = Promise.resolve();
+function serialized<T>(work: () => Promise<T>): Promise<T> {
+  const run = writeQueue.then(work, work);
+  writeQueue = run.catch(() => undefined);
+  return run;
 }
 
 function hashPassword(password: string, salt: Buffer): Promise<Buffer> {
@@ -61,22 +79,31 @@ export const isValidJoinPassword = (password: unknown): password is string =>
   password.length >= 4 &&
   password.length <= 64;
 
+/**
+ * Register once. Returns false when the challenge is already
+ * private, checked inside the write queue so two registrations
+ * for the same challenge cannot both win.
+ */
 export async function registerPrivateChallenge(
   challengeId: string,
   creator: string,
   password: string,
-): Promise<void> {
+): Promise<boolean> {
   const salt = randomBytes(16);
   const hash = await hashPassword(password, salt);
-  const all = await readAll();
-  all[challengeId] = {
-    challengeId,
-    creator,
-    salt: salt.toString("hex"),
-    hash: hash.toString("hex"),
-    createdAt: Math.floor(Date.now() / 1000),
-  };
-  await writeAll(all);
+  return serialized(async () => {
+    const all = await readAll();
+    if (all[challengeId]) return false;
+    all[challengeId] = {
+      challengeId,
+      creator,
+      salt: salt.toString("hex"),
+      hash: hash.toString("hex"),
+      createdAt: Math.floor(Date.now() / 1000),
+    };
+    await writeAll(all);
+    return true;
+  });
 }
 
 export async function isPrivateChallenge(

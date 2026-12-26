@@ -208,10 +208,6 @@ gitignored. They are testnet-only and valueless.
    never the bottleneck.
 4. External audit, legal review, then a careful mainnet decision.
 
-## License
-
-MIT.
-
 
 ## Private challenges
 
@@ -229,3 +225,7 @@ enforcement lives in the app, not the contract. The contract is
 public, so someone calling it directly, outside the app, could still
 join a private challenge. Their stake and the payout rules are the
 same either way. See SECURITY.md.
+
+## License
+
+MIT.

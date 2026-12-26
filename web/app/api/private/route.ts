@@ -22,13 +22,19 @@ export const runtime = "nodejs";
 
 const badId = (raw: string) => !/^\d{1,19}$/.test(raw);
 
+// One canonical spelling per challenge. Without this, "012" and
+// "12" are different records: a challenge registered under a
+// leading-zero id would stay in the public list, because
+// discovery filters on the canonical id from the contract.
+const canonicalId = (raw: string) => BigInt(raw).toString();
+
 export async function GET(req: NextRequest) {
-  const challengeId = req.nextUrl.searchParams.get("challengeId") ?? "";
-  if (badId(challengeId)) {
+  const rawId = req.nextUrl.searchParams.get("challengeId") ?? "";
+  if (badId(rawId)) {
     return NextResponse.json({ error: "Bad challenge." }, { status: 400 });
   }
   return NextResponse.json({
-    private: await isPrivateChallenge(challengeId),
+    private: await isPrivateChallenge(canonicalId(rawId)),
   });
 }
 
@@ -38,8 +44,8 @@ export async function POST(req: NextRequest) {
     challengeId?: string;
     password?: string;
   } | null;
-  const challengeId = String(body?.challengeId ?? "");
-  if (badId(challengeId)) {
+  const rawId = String(body?.challengeId ?? "");
+  if (badId(rawId)) {
     return NextResponse.json({ error: "Bad challenge." }, { status: 400 });
   }
   if (!isValidJoinPassword(body?.password)) {
@@ -49,6 +55,7 @@ export async function POST(req: NextRequest) {
     );
   }
   const password = body.password;
+  const challengeId = canonicalId(rawId);
 
   if (body?.action === "verify") {
     if (rateLimited(`private-verify:${challengeId}`, 15, 60_000)) {
@@ -62,6 +69,12 @@ export async function POST(req: NextRequest) {
   }
 
   if (body?.action === "register") {
+    if (password.length < 6) {
+      return NextResponse.json(
+        { error: "Use a join password of at least 6 characters." },
+        { status: 400 },
+      );
+    }
     const requester = verifyToken(
       req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null,
     );
@@ -96,7 +109,17 @@ export async function POST(req: NextRequest) {
         { status: 403 },
       );
     }
-    await registerPrivateChallenge(challengeId, requester, password);
+    const registered = await registerPrivateChallenge(
+      challengeId,
+      requester,
+      password,
+    );
+    if (!registered) {
+      return NextResponse.json(
+        { error: "This challenge is already private." },
+        { status: 409 },
+      );
+    }
     return NextResponse.json({ ok: true, private: true });
   }
 

@@ -127,8 +127,8 @@ export default function CreatePage() {
           "Enter the referee's Stellar wallet address. It starts with G, has 56 characters, and only that wallet can approve proof.";
       if (!wallet)
         e.wallet = "Connect your wallet first. Creating a live challenge is a testnet transaction your wallet signs.";
-      if (visibility === "private" && (joinPassword.length < 4 || joinPassword.length > 64))
-        e.joinPassword = "Set a password of 4 to 64 characters. Friends need it to join.";
+      if (visibility === "private" && (joinPassword.length < 6 || joinPassword.length > 64))
+        e.joinPassword = "Set a password of 6 to 64 characters. Friends need it to join.";
     } else {
       if (cleanText(refereeName, 80).length < 2)
         e.refereeName = "Add a referee name label for the demo, so participants see who is meant to judge proof.";

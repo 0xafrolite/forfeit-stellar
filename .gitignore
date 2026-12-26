@@ -26,3 +26,7 @@ dist/
 .idea/
 .vscode/
 *.log
+
+# Local proof and private-challenge storage, never commit
+web/.proof-data/
+web/.proof-checks-test-tmp/
