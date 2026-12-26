@@ -75,6 +75,11 @@ import {
   type ProofMetaClient,
   type ProofSettingsClient,
 } from "../lib/proofClient";
+import {
+  creatorSharePassword,
+  fetchIsPrivate,
+  verifyPrivatePassword,
+} from "../lib/privateClient";
 
 type Stage = "" | "simulating" | "signing" | "submitting" | "confirming";
 
@@ -156,6 +161,11 @@ export default function LiveChallenge({ idText }: { idText: string }) {
   const [connecting, setConnecting] = useState(false);
   const [createdHash, setCreatedHash] = useState("");
   const [contractAsset, setContractAsset] = useState<string | null>(null);
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [privateUnlocked, setPrivateUnlocked] = useState(false);
+  const [joinPassword, setJoinPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
 
   const [proofText, setProofText] = useState("");
   const [proofFile, setProofFile] = useState<File | null>(null);
@@ -234,6 +244,17 @@ export default function LiveChallenge({ idText }: { idText: string }) {
       if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (id === null) return;
+    let live = true;
+    void fetchIsPrivate(id).then((value) => {
+      if (live) setIsPrivate(value);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
 
   /**
    * Check-in state for a bounded set of people (one list page, the
@@ -1019,6 +1040,7 @@ export default function LiveChallenge({ idText }: { idText: string }) {
         <span className="pill pill-live">
           Live on Stellar testnet · test money only ·{" "}
           {c.mode === "split" ? "Winners split the pot" : "Losers pay charity"}
+          {isPrivate ? " · Private, password to join" : ""}
         </span>
         <h1>{c.title}</h1>
         <p className="goal">
@@ -1043,8 +1065,12 @@ export default function LiveChallenge({ idText }: { idText: string }) {
         <div className="challenge-actions">
           <ShareButton
             title={`Forfeit live challenge #${id.toString()}: ${c.title}`}
-            text={`Join my Forfeit challenge on Stellar testnet. Put in ${formatXlmExact(c.stakeStroops)} testnet XLM before it starts:`}
-            label="Copy invite link"
+            text={
+              isPrivate
+                ? `Join my private Forfeit challenge on Stellar testnet. Put in ${formatXlmExact(c.stakeStroops)} testnet XLM before it starts. The join password is: ${creatorSharePassword(id) || "(ask me for the password)"}. Open this link and enter the password to join:`
+                : `Join my Forfeit challenge on Stellar testnet. Put in ${formatXlmExact(c.stakeStroops)} testnet XLM before it starts:`
+            }
+            label={isPrivate ? "Copy invite link and password" : "Copy invite link"}
           />
           <button type="button" className="btn btn-ghost btn-small" onClick={() => void refresh()}>
             Refresh from network
@@ -1380,6 +1406,49 @@ export default function LiveChallenge({ idText }: { idText: string }) {
             </>
           ) : isReferee ? (
             <p className="notice">You are the referee, so you cannot join this challenge.</p>
+          ) : isPrivate && !privateUnlocked && !isCreator ? (
+            <form
+              className="inline-form"
+              noValidate
+              onSubmit={(ev) => {
+                ev.preventDefault();
+                setPasswordBusy(true);
+                setPasswordError("");
+                void verifyPrivatePassword(id, joinPassword)
+                  .then((ok) => {
+                    if (ok) setPrivateUnlocked(true);
+                    else setPasswordError("That password is not right. Ask the creator for the join password.");
+                  })
+                  .catch((err) =>
+                    setPasswordError(err instanceof Error ? err.message : "Could not check the password. Try again."),
+                  )
+                  .finally(() => setPasswordBusy(false));
+              }}
+            >
+              <div className="field">
+                <label htmlFor="private-join-password">This is a private challenge</label>
+                <p className="hint">
+                  Just the creator and their friends. Enter the join
+                  password they sent you. The link on its own is not
+                  enough to join.
+                </p>
+                <input
+                  id="private-join-password"
+                  type="password"
+                  value={joinPassword}
+                  maxLength={64}
+                  autoComplete="off"
+                  onChange={(e) => setJoinPassword(e.target.value)}
+                  placeholder="Join password"
+                />
+                {passwordError && (
+                  <p className="field-error" role="alert">{passwordError}</p>
+                )}
+              </div>
+              <button type="submit" className="btn btn-primary" disabled={passwordBusy || joinPassword.length < 4}>
+                {passwordBusy ? "Checking..." : "Unlock joining"}
+              </button>
+            </form>
           ) : !wallet ? (
             <button type="button" className="btn btn-primary" onClick={onConnect}>
               Connect wallet to join

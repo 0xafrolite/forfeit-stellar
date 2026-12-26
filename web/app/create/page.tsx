@@ -7,6 +7,7 @@ import { formatXlmExact, xlmToStroops } from "../../lib/forfeit";
 import { LIVE_CREATED_KEY } from "../../components/LiveChallengeList";
 import { createLiveChallenge, explorerTx, LiveError } from "../../lib/live";
 import { saveProofSettings, type ProofTypeSettingClient } from "../../lib/proofClient";
+import { registerPrivate } from "../../lib/privateClient";
 import { useChallenges } from "../../lib/store";
 import {
   defaultStart,
@@ -66,6 +67,8 @@ export default function CreatePage() {
   const [refereeAddress, setRefereeAddress] = useState("");
   const [mode, setMode] = useState<SettlementMode>("split");
   const [proofType, setProofType] = useState<ProofTypeSettingClient>("either");
+  const [visibility, setVisibility] = useState<"public" | "private">("public");
+  const [joinPassword, setJoinPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState("");
@@ -124,6 +127,8 @@ export default function CreatePage() {
           "Enter the referee's Stellar wallet address. It starts with G, has 56 characters, and only that wallet can approve proof.";
       if (!wallet)
         e.wallet = "Connect your wallet first. Creating a live challenge is a testnet transaction your wallet signs.";
+      if (visibility === "private" && (joinPassword.length < 4 || joinPassword.length > 64))
+        e.joinPassword = "Set a password of 4 to 64 characters. Friends need it to join.";
     } else {
       if (cleanText(refereeName, 80).length < 2)
         e.refereeName = "Add a referee name label for the demo, so participants see who is meant to judge proof.";
@@ -201,6 +206,17 @@ export default function CreatePage() {
         return;
       }
       setCreated({ id: result.id.toString(), hash: result.hash });
+      if (visibility === "private") {
+        try {
+          await registerPrivate(wallet, result.id, joinPassword);
+        } catch (err) {
+          setLiveError(
+            `The challenge was created on testnet, but making it private failed: ${err instanceof Error ? err.message : "unknown error"}. It may show in the public list until this is fixed. Open the challenge and do not share the link yet.`,
+          );
+          router.push(`/live/${result.id.toString()}?created=${result.hash}`);
+          return;
+        }
+      }
       try {
         await saveProofSettings(wallet, result.id, proofType);
       } catch {
@@ -211,6 +227,7 @@ export default function CreatePage() {
       // at the top under Latest straight away, even before the
       // cached chain list catches up. The list dedupes by number.
       try {
+        if (visibility === "private") throw new Error("private: keep off the public list");
         const startTime = Math.floor(new Date(startAt).getTime() / 1000);
         const entry = {
           id: result.id.toString(),
@@ -530,6 +547,46 @@ export default function CreatePage() {
             </div>
           )}
 
+          {live && (
+            <div className="field">
+              <span id="visibility-label" className="field-label">Who can join?</span>
+              <div className="radio-row" role="radiogroup" aria-labelledby="visibility-label">
+                <label className="radio-card">
+                  <input type="radio" name="visibility" checked={visibility === "public"} onChange={() => setVisibility("public")} />
+                  <strong>Public</strong>
+                  <span className="radio-desc">Anyone can find it in the Challenges list and join.</span>
+                </label>
+                <label className="radio-card">
+                  <input type="radio" name="visibility" checked={visibility === "private"} onChange={() => setVisibility("private")} />
+                  <strong>Private, just my friends</strong>
+                  <span className="radio-desc">Hidden from the public list. Friends need the link and a password to join.</span>
+                </label>
+              </div>
+              {visibility === "private" && (
+                <>
+                  <label htmlFor="joinPassword">Join password</label>
+                  <input
+                    id="joinPassword"
+                    type="text"
+                    value={joinPassword}
+                    maxLength={64}
+                    autoComplete="off"
+                    onChange={(e) => setJoinPassword(e.target.value)}
+                    placeholder="e.g. pushups-with-the-boys"
+                    aria-invalid={!!errors.joinPassword}
+                    aria-describedby={errors.joinPassword ? "err-joinPassword joinPassword-hint" : "joinPassword-hint"}
+                  />
+                  <p className="hint" id="joinPassword-hint">
+                    Send this password with the challenge link to your
+                    friends. Without it, nobody can join through the app,
+                    even with the link. Pick something easy to share, not
+                    a password you use anywhere else.
+                  </p>
+                  {fieldError("joinPassword")}
+                </>
+              )}
+            </div>
+          )}
           {live && (
             <div className="field">
               <span id="proof-type-label" className="field-label">Proof type</span>

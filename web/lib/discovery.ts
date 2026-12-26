@@ -26,6 +26,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { CHARITY_WALLET, TESTNET_CONTRACT } from "./onchain";
 import { cleanText, isValidStellarAddress } from "./validate";
+import { privateChallengeIds } from "./privateServer";
 
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const NETWORK = Networks.TESTNET;
@@ -229,7 +230,13 @@ export async function listLiveChallenges(opts: {
   const q = (opts.q ?? "").trim().toLowerCase().slice(0, 120);
 
   const { items: scannedItems, contractCount, at } = await windowCached(!!opts.refresh);
-  const all = scannedItems.filter((i) => !isScriptedTestTitle(i.title));
+  // Private challenges never appear in the public list, in search,
+  // or in the counts. Checked fresh on every request so a newly
+  // private challenge disappears at once, cache or not.
+  const privateIds = await privateChallengeIds().catch(() => new Set<string>());
+  const all = scannedItems.filter(
+    (i) => !isScriptedTestTitle(i.title) && !privateIds.has(i.id),
+  );
   const hiddenTestCount = scannedItems.length - all.length;
 
   const counts: Record<DiscoveryGroup, number> = { active: 0, upcoming: 0, ended: 0 };

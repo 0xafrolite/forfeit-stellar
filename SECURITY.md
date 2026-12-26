@@ -204,3 +204,25 @@ back, settlement grace applies, referee uphold restores it and is
 final, overturn rejects it. Creator-chosen referee alt-wallet risk is
 reduced by public group proof and dispute reopen, not eliminated: a
 referee can still uphold fake proof, visible to the whole group.
+
+
+## Private challenge passwords (26 Dec 2026)
+
+Creators can mark a live challenge private with a join password.
+Private challenges are filtered out of the discovery API list,
+search and counts. Joining through the app requires the password,
+checked server side with a rate limit (15 tries per minute per
+challenge). Only a scrypt hash with a random 16 byte salt is stored,
+on the proof volume, never the plain password, and nothing about
+the password goes on-chain. Registration requires a wallet proof
+token and the requester must be the on-chain creator; a challenge
+can be registered private only once.
+
+Known limit, accepted for testnet: this is app-level enforcement,
+not contract-level. The Soroban contract has no password check, so
+a determined person calling `join` directly on the contract could
+join a private challenge without the password. They would stake
+the same amount under the same rules, and the group would see them
+in the participant list. Contract-level enforcement would need a
+redeploy and would orphan live challenges; revisit before mainnet,
+for example with a backend-signed join permit the contract verifies.

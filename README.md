@@ -26,7 +26,11 @@ Built for **Stellar Hacks: Full Orbit** on DoraHacks. Submission target
 1. **Create.** The creator sets the goal, stake, start date and time,
    number of check-in periods, check-ins required to finish, the referee
    wallet, the proof type (photo, video, or either), and the settlement
-   mode. Challenges can be created ahead of time.
+   mode. Challenges can be created ahead of time. A challenge can be
+   public, listed for anyone to join, or private: hidden from the
+   public list, with a join password friends need even with the direct
+   link. The creator picks any stake amount, and every participant
+   stakes that same amount.
 2. **Stake.** Each participant locks the stake in the escrow contract
    before the challenge starts. Joining closes when the challenge
    starts. There is no participant cap. Example: 4 friends stake
@@ -207,3 +211,21 @@ gitignored. They are testnet-only and valueless.
 ## License
 
 MIT.
+
+
+## Private challenges
+
+A creator can make a live challenge private and set a join password.
+Private challenges do not appear in the public Challenges list or
+search. Friends open the link, enter the password, then join with the
+same stake as everyone else. The share button copies the link and
+password together for the creator.
+
+The password is never stored in plain form and never goes on-chain.
+The server keeps only a scrypt hash with a random salt, checks guesses
+with a rate limit, and only the on-chain creator can register a
+challenge as private, proven by wallet signature. Honest limit:
+enforcement lives in the app, not the contract. The contract is
+public, so someone calling it directly, outside the app, could still
+join a private challenge. Their stake and the payout rules are the
+same either way. See SECURITY.md.
