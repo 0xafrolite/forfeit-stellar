@@ -1,7 +1,7 @@
 # Forfeit
 
-**Beat yourself to a challenge. Win your challenge, get your money back.
-Lose, and it goes to the other participants or the charity pool.**
+**Create a challenge. Add your friends. Stake money. Complete it, get your
+money back. Lose, your friends share it.**
 
 Forfeit is a social accountability staking app on Stellar. Friends stake
 on a shared goal, check in with proof every period, and a referee the
